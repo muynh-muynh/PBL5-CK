@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#3b2212"/>
+      <stop offset="100%" stop-color="#120a06"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffe082"/>
+      <stop offset="50%" stop-color="#f5b041"/>
+      <stop offset="100%" stop-color="#b9770e"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="230" r="145" fill="#f5b041" opacity="0.16"/>
+  <path d="M256 96 C286 156, 304 214, 256 286 C208 214, 226 156, 256 96 Z" fill="url(#gold)"/>
+  <path d="M256 286 C204 266, 152 214, 158 144 C206 164, 238 210, 256 286 Z" fill="url(#gold)" opacity="0.9"/>
+  <path d="M256 286 C308 266, 360 214, 354 144 C306 164, 274 210, 256 286 Z" fill="url(#gold)" opacity="0.9"/>
+  <path d="M256 292 C182 292, 114 252, 98 196 C152 198, 210 232, 256 292 Z" fill="url(#gold)" opacity="0.75"/>
+  <path d="M256 292 C330 292, 398 252, 414 196 C360 198, 302 232, 256 292 Z" fill="url(#gold)" opacity="0.75"/>
+  <rect x="176" y="316" width="160" height="26" rx="13" fill="url(#gold)"/>
+  <path d="M196 354 L316 354 L296 404 L216 404 Z" fill="url(#gold)" opacity="0.85"/>
+</svg>

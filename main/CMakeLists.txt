@@ -9,6 +9,6 @@ endif()
 
 idf_component_register(SRCS "${srcs}"
                        INCLUDE_DIRS "${include_dirs}"
-                       REQUIRES light_driver button app_storage app_wifi app_pm app_cloud app_ota app_insights espressif__esp_diagnostics espressif__esp_rainmaker)
+                       REQUIRES light_driver button app_storage app_wifi app_pm app_cloud app_ota app_insights espressif__esp_diagnostics espressif__esp_rainmaker espressif__rmaker_system_ctrl)
 
 idf_build_set_property(COMPILE_DEFINITIONS "-DDEVELOPMENT_BOARD=\"${DEVELOPMENT_BOARD}\"" APPEND)

@@ -1,16 +1,14 @@
 # AGENTS.md — `components/app_storage/` (NVS Flash Storage)
 
 ## 1. Bối cảnh & Vai trò
-`app_storage` đóng gói việc khởi tạo và đọc/ghi bộ nhớ bền vững **NVS (Non-Volatile Storage)** trên Flash. NVS lưu trữ thông tin Wi-Fi credentials, chứng chỉ RainMaker/Claiming, và cấu hình cục bộ của thiết bị.
+`app_storage` bọc NVS mặc định cho Wi-Fi/RainMaker và state của ứng dụng. Module không quyết định khi nào state được ghi; các driver dùng timer debounce để tránh mòn Flash.
 
 ## 2. Thành phần tệp
-- `app_storage.h`: Prototype `app_storage_init()` và các hàm helper lưu/đọc key-value trong NVS.
-- `app_storage.c`: Triển khai `nvs_flash_init()` kèm cơ chế tự động xóa và khởi tạo lại phân vùng `nvs` nếu phát hiện phân vùng bị đầy trang (`ESP_ERR_NVS_NO_FREE_PAGES`) hoặc sai phiên bản (`ESP_ERR_NVS_NEW_VERSION_FOUND`).
+- `app_storage.h`: API init/get/set/erase, khóa NVS tối đa 15 ký tự.
+- `app_storage.c`: init, mở namespace, blob get/set/erase và xử lý NVS thiếu trang.
 
 ## 3. Luồng hoạt động
-1. Được gọi đầu tiên trong `app_main()` thông qua `app_storage_init()`.
-2. Cũng được `app_ota` gọi lại trong Phase 1 OTA Diagnostics để xác nhận phân vùng NVS còn hoạt động tốt sau khi nâng cấp firmware.
+`app_main()` gọi init trước Wi-Fi/Cloud. `light_driver` đọc/ghi blob có version sau debounce 2 giây; cấu hình ứng dụng có thể dùng blob riêng và không ghi ở tần suất cao. OTA gọi init lại để kiểm tra NVS.
 
 ## 4. Quy tắc cho Agent & Người phát triển
-- Luôn đảm bảo `app_storage_init()` chạy trước `app_wifi_init()` và `app_cloud_init()`.
-- Không lưu dữ liệu tần suất cao (ví dụ mỗi giây) trực tiếp vào NVS để tránh mòn Flash.
+Không lưu mỗi frame hoặc mỗi lần kéo slider. Blob phải kiểm tra version/kích thước ở phía đọc và dùng mặc định an toàn khi không khớp. Không đổi namespace/key vượt giới hạn NVS.

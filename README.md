@@ -7,6 +7,10 @@ Hệ thống **Đèn Bàn Thờ Thông Minh** phát triển trên nền tảng *
 ## Tính năng cốt lõi
 
 - **Cloud Control & Voice Assistant**: Kết nối **ESP RainMaker Cloud** (MQTT/TLS AWS IoT Core), hỗ trợ điều khiển từ xa qua app di động và tích hợp sẵn **Google Home / Google Assistant** thông qua thiết bị chuẩn `Lightbulb` (`Power`, `Brightness`, `Hue`, `Saturation`).
+- **Hiệu ứng vòng LED**: `Static`, `Candle` (ánh nến lập lòe), `Halo` (vòng hào quang quay êm) và `Breath` (thở), với tốc độ 1–10, gamma 2.2 và trần công suất mặc định 60%.
+- **Hẹn giờ tắt an toàn**: `AutoOffMin` 0–240 phút, bước 15; khi hết giờ đèn fade-out và báo cáo Power/AutoOffMin về cloud.
+- **Web App / PWA điều khiển & Lịch Âm (`altar_webapp/`)**: Giao diện React 18 tối ưu cho iPhone/Android/PC với mô phỏng 8 LED, tính ngày Rằm/Mùng 1 Âm lịch Việt Nam, quản lý nhóm đèn và Chế độ Demo 1-chạm.
+- **Preset nút nhấn cho người lớn tuổi**: một chạm bật/tắt, hai chạm xoay bốn preset (Candle/Halo/sáng lễ/dịu ban đêm), press repeat từ lần thứ ba xoay độ sáng 20/50/80/100%, giữ 8 giây để reset có cảnh báo đỏ.
 - **Local Control**: Điều khiển tức thì trong mạng LAN qua HTTP/HTTPS + mDNS (`CONFIG_ESP_RMAKER_LOCAL_CTRL_AUTO_ENABLE=y`) ngay cả khi mất Internet.
 - **BLE Provisioning & QR Code**: Cấp phát Wi-Fi lần đầu qua Bluetooth Low Energy (NimBLE) bằng cách quét mã QR trên terminal.
 - **Offline Scheduling & SNTP**: Đồng bộ thời gian thực (`pool.ntp.org`) và lưu lịch bật/tắt cục bộ trên thiết bị.
@@ -23,6 +27,7 @@ Mỗi module đều có tệp `AGENTS.md` riêng mô tả bối cảnh, tệp th
 ```text
 PBL5-CK/
 ├── main/                       # Tầng điều phối ứng dụng & driver nút nhấn/LED
+├── altar_webapp/               # Giao diện Web App / PWA React 18 + Lịch Âm + Proxy RainMaker
 ├── components/
 │   ├── app_cloud/              # RainMaker Cloud, Local Control, Schedules, SNTP
 │   ├── app_ota/                # OTA Upgrade & 2-Phase Rollback Diagnostics
@@ -57,6 +62,12 @@ PBL5-CK/
 
 ---
 
+## Đấu dây & phần cứng
+
+Với vòng WS2812 8 bóng: nối GPIO4 qua điện trở khoảng 330 Ω tới DIN; đặt tụ khoảng 1000 µF giữa 5V và GND sát vòng LED; nối chung GND giữa nguồn vòng và ESP32. Nếu tín hiệu 3.3V chập chờn, khuyến nghị bộ chuyển mức 3.3V→5V như 74HCT125. Tám LED trắng toàn phần có thể đạt khoảng 480 mA, vì vậy dùng nguồn 5V tối thiểu 1A. Cấp nguồn vòng qua chân 5V, không cấp vòng LED từ chân 3V3 của ESP32.
+
+---
+
 ## Hướng dẫn Build & Flash (ESP-IDF v6.0.2)
 
 1. Chọn chip mục tiêu (ví dụ `esp32c3` hoặc `esp32s3`):
@@ -71,3 +82,13 @@ PBL5-CK/
    ```powershell
    idf.py -p COM3 flash monitor
    ```
+
+---
+
+## Chạy giao diện Web điều khiển (`altar_webapp/`)
+
+Chạy máy chủ Python nội bộ (không cần cài thêm thư viện ngoài):
+```powershell
+python altar_webapp/server.py
+```
+Sau đó mở `http://localhost:8080` trên máy tính (hoặc `http://<IP-LAN>:8080` trên điện thoại cùng Wi-Fi). Có thể đăng nhập bằng tài khoản ESP RainMaker hoặc bấm **Chế độ Demo** để xem giao diện ngay.

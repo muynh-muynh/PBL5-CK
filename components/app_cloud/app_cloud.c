@@ -1,138 +1,150 @@
 #include <stdio.h>
 #include <string.h>
 #include "esp_log.h"
-
 #include "esp_rmaker_core.h"
-#include "esp_rmaker_standard_params.h"
 #include "esp_rmaker_standard_devices.h"
+#include "esp_rmaker_standard_params.h"
+#include "esp_rmaker_standard_types.h"
 #include "esp_rmaker_schedule.h"
 #include "esp_rmaker_time_sync.h"
+#include "esp_rmaker_scenes.h"
 #include "esp_rmaker_utils.h"
-
 #include "app_cloud.h"
 
 static const char *TAG = "app_cloud";
-
-static esp_rmaker_device_t *s_light_device = NULL;
-static app_cloud_callbacks_t s_callbacks = {0};
+static esp_rmaker_device_t *s_light_device;
+static app_cloud_callbacks_t s_callbacks;
+static esp_rmaker_param_t *s_effect_param;
+static esp_rmaker_param_t *s_speed_param;
+static esp_rmaker_param_t *s_auto_off_param;
+static const char *s_effect_values[] = {"Static", "Candle", "Halo", "Breath"};
 
 static esp_err_t write_cb(const esp_rmaker_device_t *device, const esp_rmaker_param_t *param,
-                          const esp_rmaker_param_val_t val, void *priv_data, esp_rmaker_write_ctx_t *ctx)
+                          const esp_rmaker_param_val_t val, void *priv, esp_rmaker_write_ctx_t *ctx)
 {
-    (void)priv_data;
+    (void)device;
+    (void)priv;
+    const char *name = esp_rmaker_param_get_name(param);
     if (ctx) {
-        ESP_LOGI(TAG, "==> [Control Command via %s]: param '%s'",
-                 esp_rmaker_device_cb_src_to_str(ctx->src),
-                 esp_rmaker_param_get_name(param));
+        ESP_LOGI(TAG, "write '%s' from %s", name, esp_rmaker_device_cb_src_to_str(ctx->src));
     }
-
-    const char *device_name = esp_rmaker_device_get_name(device);
-    const char *param_name = esp_rmaker_param_get_name(param);
-
-    if (strcmp(param_name, ESP_RMAKER_DEF_POWER_NAME) == 0) {
-        ESP_LOGI(TAG, "Setting Power: %s for %s", val.val.b ? "ON" : "OFF", device_name);
-        if (s_callbacks.set_power) {
-            s_callbacks.set_power(val.val.b);
+    esp_err_t err = ESP_OK;
+    if (strcmp(name, ESP_RMAKER_DEF_POWER_NAME) == 0 && s_callbacks.set_power) {
+        err = s_callbacks.set_power(val.val.b);
+    } else if (strcmp(name, ESP_RMAKER_DEF_BRIGHTNESS_NAME) == 0 && s_callbacks.set_brightness) {
+        err = s_callbacks.set_brightness(val.val.i);
+    } else if (strcmp(name, ESP_RMAKER_DEF_HUE_NAME) == 0 && s_callbacks.set_hue) {
+        err = s_callbacks.set_hue(val.val.i);
+    } else if (strcmp(name, ESP_RMAKER_DEF_SATURATION_NAME) == 0 && s_callbacks.set_saturation) {
+        err = s_callbacks.set_saturation(val.val.i);
+    } else if (strcmp(name, "Effect") == 0 && s_callbacks.set_effect) {
+        int effect = 0;
+        for (int i = 0; i < 4; ++i) {
+            if (val.val.s && strcmp(val.val.s, s_effect_values[i]) == 0) {
+                effect = i;
+                break;
+            }
         }
-    } else if (strcmp(param_name, ESP_RMAKER_DEF_BRIGHTNESS_NAME) == 0) {
-        ESP_LOGI(TAG, "Setting Brightness: %d for %s", val.val.i, device_name);
-        if (s_callbacks.set_brightness) {
-            s_callbacks.set_brightness(val.val.i);
-        }
-    } else if (strcmp(param_name, ESP_RMAKER_DEF_HUE_NAME) == 0) {
-        ESP_LOGI(TAG, "Setting Hue: %d for %s", val.val.i, device_name);
-        if (s_callbacks.set_hue) {
-            s_callbacks.set_hue(val.val.i);
-        }
-    } else if (strcmp(param_name, ESP_RMAKER_DEF_SATURATION_NAME) == 0) {
-        ESP_LOGI(TAG, "Setting Saturation: %d for %s", val.val.i, device_name);
-        if (s_callbacks.set_saturation) {
-            s_callbacks.set_saturation(val.val.i);
-        }
-    } else {
-        return ESP_OK;
+        err = s_callbacks.set_effect(effect);
+    } else if (strcmp(name, "Speed") == 0 && s_callbacks.set_speed) {
+        err = s_callbacks.set_speed(val.val.i);
+    } else if (strcmp(name, "AutoOffMin") == 0 && s_callbacks.set_auto_off) {
+        err = s_callbacks.set_auto_off(val.val.i);
     }
-
-    esp_rmaker_param_update_and_report(param, val);
-    return ESP_OK;
+    if (err == ESP_OK) {
+        err = esp_rmaker_param_update_and_report(param, val);
+    }
+    return err;
 }
 
 esp_err_t app_cloud_init(const app_cloud_config_t *config)
 {
-    if (!config) {
-        return ESP_ERR_INVALID_ARG;
-    }
+    if (!config) return ESP_ERR_INVALID_ARG;
     s_callbacks = config->callbacks;
-
-    esp_rmaker_config_t rainmaker_cfg = {
-        .enable_time_sync = false,
-    };
-    esp_rmaker_node_t *node = esp_rmaker_node_init(&rainmaker_cfg, "Smart Altar Light", "Lightbulb");
-    if (!node) {
-        ESP_LOGE(TAG, "Could not initialize RainMaker node");
-        return ESP_FAIL;
-    }
-
-    const char *dev_name = config->device_name ? config->device_name : "Altar Light";
-    s_light_device = esp_rmaker_lightbulb_device_create(dev_name, NULL, config->default_power);
-    if (!s_light_device) {
-        ESP_LOGE(TAG, "Could not create Lightbulb device");
-        return ESP_FAIL;
-    }
-
+    esp_rmaker_config_t rm_cfg = {.enable_time_sync = false};
+    esp_rmaker_node_t *node = esp_rmaker_node_init(&rm_cfg, "Smart Altar Light", "Lightbulb");
+    if (!node) return ESP_FAIL;
+    s_light_device = esp_rmaker_lightbulb_device_create(config->device_name ? config->device_name : "Altar Light", NULL, config->default_power);
+    if (!s_light_device) return ESP_FAIL;
     esp_rmaker_device_add_cb(s_light_device, write_cb, NULL);
-    esp_rmaker_device_add_param(s_light_device,
-                                esp_rmaker_brightness_param_create(ESP_RMAKER_DEF_BRIGHTNESS_NAME, config->default_brightness));
-    esp_rmaker_device_add_param(s_light_device,
-                                esp_rmaker_hue_param_create(ESP_RMAKER_DEF_HUE_NAME, config->default_hue));
-    esp_rmaker_device_add_param(s_light_device,
-                                esp_rmaker_saturation_param_create(ESP_RMAKER_DEF_SATURATION_NAME, config->default_saturation));
-    esp_rmaker_node_add_device(node, s_light_device);
+    esp_rmaker_device_add_param(s_light_device, esp_rmaker_brightness_param_create(ESP_RMAKER_DEF_BRIGHTNESS_NAME, config->default_brightness));
+    esp_rmaker_device_add_param(s_light_device, esp_rmaker_hue_param_create(ESP_RMAKER_DEF_HUE_NAME, config->default_hue));
+    esp_rmaker_device_add_param(s_light_device, esp_rmaker_saturation_param_create(ESP_RMAKER_DEF_SATURATION_NAME, config->default_saturation));
 
-    /* Enable SNTP Time Sync, Timezone, Offline Scheduling & System Service */
-    esp_rmaker_time_config_t time_config = {
-        .sntp_server_name = "pool.ntp.org",
-    };
-    esp_rmaker_time_sync_init(&time_config);
+    const int effect_index = (config->default_effect >= 0 && config->default_effect < 4) ? config->default_effect : 0;
+    s_effect_param = esp_rmaker_param_create("Effect", "esp.param.mode", esp_rmaker_str(s_effect_values[effect_index]), PROP_FLAG_READ | PROP_FLAG_WRITE);
+    if (s_effect_param) {
+        esp_rmaker_param_add_ui_type(s_effect_param, ESP_RMAKER_UI_DROPDOWN);
+        esp_rmaker_param_add_valid_str_list(s_effect_param, s_effect_values, 4);
+        esp_rmaker_device_add_param(s_light_device, s_effect_param);
+    }
+    s_speed_param = esp_rmaker_param_create("Speed", ESP_RMAKER_PARAM_SPEED, esp_rmaker_int(config->default_speed), PROP_FLAG_READ | PROP_FLAG_WRITE);
+    if (s_speed_param) {
+        esp_rmaker_param_add_ui_type(s_speed_param, ESP_RMAKER_UI_SLIDER);
+        esp_rmaker_param_add_bounds(s_speed_param, esp_rmaker_int(1), esp_rmaker_int(10), esp_rmaker_int(1));
+        esp_rmaker_device_add_param(s_light_device, s_speed_param);
+    }
+    s_auto_off_param = esp_rmaker_param_create("AutoOffMin", ESP_RMAKER_PARAM_INTENSITY, esp_rmaker_int(config->default_auto_off), PROP_FLAG_READ | PROP_FLAG_WRITE);
+    if (s_auto_off_param) {
+        esp_rmaker_param_add_ui_type(s_auto_off_param, ESP_RMAKER_UI_SLIDER);
+        esp_rmaker_param_add_bounds(s_auto_off_param, esp_rmaker_int(0), esp_rmaker_int(240), esp_rmaker_int(15));
+        esp_rmaker_device_add_param(s_light_device, s_auto_off_param);
+    }
+    esp_rmaker_node_add_device(node, s_light_device);
+    esp_rmaker_scenes_enable();
+    esp_rmaker_time_config_t time_cfg = {.sntp_server_name = "pool.ntp.org"};
+    esp_rmaker_time_sync_init(&time_cfg);
     esp_rmaker_timezone_service_enable();
     esp_rmaker_schedule_enable();
-    esp_rmaker_system_service_enable(NULL);
-
-    ESP_LOGI(TAG, "RainMaker Cloud + Local Control + Schedules + Voice-ready Lightbulb initialized");
+    esp_rmaker_system_serv_config_t system_serv_config = {
+        .flags = SYSTEM_SERV_FLAGS_ALL,
+        .reboot_seconds = 2,
+        .reset_seconds = 2,
+        .reset_reboot_seconds = 2,
+    };
+    esp_rmaker_system_service_enable(&system_serv_config);
+    ESP_LOGI(TAG, "Lightbulb + Effect/Speed/AutoOffMin initialized");
     return ESP_OK;
 }
 
-esp_err_t app_cloud_start(void)
-{
-    return esp_rmaker_start();
-}
+esp_err_t app_cloud_start(void) { return esp_rmaker_start(); }
 
 esp_err_t app_cloud_report_power(bool power)
 {
-    if (!s_light_device) {
-        return ESP_ERR_INVALID_STATE;
-    }
+    if (!s_light_device) return ESP_ERR_INVALID_STATE;
     esp_rmaker_param_t *p = esp_rmaker_device_get_param_by_name(s_light_device, ESP_RMAKER_DEF_POWER_NAME);
-    if (p) {
-        return esp_rmaker_param_update_and_report(p, esp_rmaker_bool(power));
-    }
-    return ESP_ERR_NOT_FOUND;
+    return p ? esp_rmaker_param_update_and_report(p, esp_rmaker_bool(power)) : ESP_ERR_NOT_FOUND;
+}
+
+esp_err_t app_cloud_report_brightness(int brightness)
+{
+    if (!s_light_device) return ESP_ERR_INVALID_STATE;
+    esp_rmaker_param_t *p = esp_rmaker_device_get_param_by_name(s_light_device, ESP_RMAKER_DEF_BRIGHTNESS_NAME);
+    return p ? esp_rmaker_param_update_and_report(p, esp_rmaker_int(brightness)) : ESP_ERR_NOT_FOUND;
 }
 
 esp_err_t app_cloud_report_hsv(uint16_t hue, uint8_t saturation)
 {
-    if (!s_light_device) {
-        return ESP_ERR_INVALID_STATE;
-    }
+    if (!s_light_device) return ESP_ERR_INVALID_STATE;
     esp_err_t err = ESP_OK;
-    esp_rmaker_param_t *hue_p = esp_rmaker_device_get_param_by_name(s_light_device, ESP_RMAKER_DEF_HUE_NAME);
-    if (hue_p) {
-        err = esp_rmaker_param_update_and_report(hue_p, esp_rmaker_int(hue));
-    }
-    esp_rmaker_param_t *sat_p = esp_rmaker_device_get_param_by_name(s_light_device, ESP_RMAKER_DEF_SATURATION_NAME);
-    if (sat_p) {
-        esp_err_t err2 = esp_rmaker_param_update_and_report(sat_p, esp_rmaker_int(saturation));
-        if (err == ESP_OK) err = err2;
+    esp_rmaker_param_t *p = esp_rmaker_device_get_param_by_name(s_light_device, ESP_RMAKER_DEF_HUE_NAME);
+    if (p) err = esp_rmaker_param_update_and_report(p, esp_rmaker_int(hue));
+    p = esp_rmaker_device_get_param_by_name(s_light_device, ESP_RMAKER_DEF_SATURATION_NAME);
+    if (p) {
+        esp_err_t second = esp_rmaker_param_update_and_report(p, esp_rmaker_int(saturation));
+        if (err == ESP_OK) err = second;
     }
     return err;
+}
+
+esp_err_t app_cloud_report_effect(int effect)
+{
+    if (!s_effect_param || effect < 0 || effect >= 4) return ESP_ERR_INVALID_ARG;
+    return esp_rmaker_param_update_and_report(s_effect_param, esp_rmaker_str(s_effect_values[effect]));
+}
+
+esp_err_t app_cloud_report_auto_off(int minutes)
+{
+    if (!s_auto_off_param) return ESP_ERR_INVALID_STATE;
+    return esp_rmaker_param_update_and_report(s_auto_off_param, esp_rmaker_int(minutes));
 }

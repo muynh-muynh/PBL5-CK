@@ -1,18 +1,16 @@
 # AGENTS.md — `components/light_driver/` (LED & WS2812B Hardware Driver)
 
 ## 1. Bối cảnh & Vai trò
-`light_driver` là lớp trừu tượng phần cứng điều khiển đèn, hỗ trợ hai kiến trúc đầu ra: dải LED địa chỉ **WS2812B / NeoPixel** qua **Hardware SPI2 DMA @ 3.2 MHz** (`ws2812_driver.c`) và đèn LED PWM đa kênh qua **LEDC** (`iot_led.c`). Trong dự án Smart Altar Light hiện tại, `light_driver` vận hành ở chế độ WS2812B SPI2 DMA.
+`light_driver` là lớp phần cứng độc lập điều khiển vòng WS2812B 8 LED bằng SPI2 DMA. Module sở hữu trạng thái HSV, gamma xuất, trần công suất, fade logic, hiệu ứng và lưu trạng thái bền vững; không gọi ngược vào `main`.
 
 ## 2. Thành phần tệp
-- `include/light_driver.h` & `light_driver.c`: API cấp cao (`light_driver_init()`, `light_driver_set_hsv()`, `light_driver_set_switch()`, `light_driver_blink_start()`, `light_driver_breath_start()`).
-- `include/ws2812_driver.h` & `ws2812_driver.c`: Bộ điều khiển WS2812B dùng SPI2 DMA (không dùng bit-banging CPU, tránh sai timing khi chạy Wi-Fi/BLE).
-- `include/iot_led.h` & `iot_led.c`: Bộ điều khiển PWM LEDC kèm gamma/fade cho đèn RGB/CCT truyền thống.
+- `include/light_driver.h`: API tương thích cũ và API effect/speed/readiness mới.
+- `light_driver.c`: trạng thái, mutex framebuffer, gamma LUT, debounce NVS, task `light_fx` 30 FPS, static/candle/halo/breath và trạng thái provisioning/reset.
+- `ws2812_driver.c` / `include/ws2812_driver.h`: mã hóa GRB, DMA buffer và reset khoảng 300 us qua SPI.
+- `iot_led.c` / `include/iot_led.h`: driver LEDC legacy, giữ để tương thích ứng dụng cũ.
 
 ## 3. Luồng hoạt động
-1. `app_driver_init()` truyền `light_driver_config_t` (với `gpio_ws2812` và `num_leds`) vào `light_driver_init()`.
-2. Khi nhận lệnh đổi màu hoặc độ sáng (`light_driver_set_hsv(h, s, v)`), `light_driver` quy đổi hệ màu HSV sang RGB và đẩy buffer qua `ws2812_driver` bằng SPI2 DMA.
-3. Khi tắt đèn (`light_driver_set_switch(false)`), toàn bộ LED được xuất mức 0 và `app_driver` nhả PM lock.
+`main` gọi `light_driver_init()` với GPIO, số LED, công suất tối đa và hướng vòng. Driver đọc blob có `version`/kích thước hợp lệ, khởi tạo WS2812 và task effect. Mọi thay đổi trạng thái được khóa mutex, render ra framebuffer rồi đánh dấu dirty; một one-shot timer chỉ ghi NVS sau 2 giây yên tĩnh. Task effect block khi tắt hoặc static ổn định.
 
 ## 4. Quy tắc cho Agent & Người phát triển
-- Khi phát triển các hiệu ứng đặc thù cho đèn bàn thờ (ví dụ: *ánh nến lập lòe*, *vòng hào quang chuyển sắc chậm*, *PWM LED công suất 12V/24V*), có thể mở rộng thêm hiệu ứng trong `light_driver.c` hoặc cấu hình chân PWM qua `iot_led.c`.
-- Vì SPI2 DMA phụ thuộc clock bus APB, cần giữ `app_pm_lock_acquire()` trong lúc đèn đang bật.
+Giữ HSV lưu ở miền 0–360/0–100 và chỉ gamma ở tầng xuất. Không dùng double/FPU trong vòng lặp frame. Không ghi NVS mỗi lần set. Giữ byte order GRB, DMA-capable buffer và reset tối thiểu 280 us. Effect nội bộ không ghi NVS và phải được ưu tiên hơn effect người dùng.

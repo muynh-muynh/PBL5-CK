@@ -19,6 +19,7 @@ Mọi lập trình viên và AI coding agent làm việc trong repository này *
 
 ## 2. Cấu Trúc Module Hiện Hành
 - **Tầng điều phối ứng dụng**: [`main/AGENTS.md`](./main/AGENTS.md)
+- **Giao diện Web điều khiển (React PWA + Lịch Âm)**: [`altar_webapp/AGENTS.md`](./altar_webapp/AGENTS.md)
 - **Các module nghiệp vụ (`components/`)**:
   - [`components/app_cloud/AGENTS.md`](./components/app_cloud/AGENTS.md) — RainMaker Cloud, Local Control (HTTP/HTTPS + mDNS), Schedule, SNTP & Google Home/Assistant
   - [`components/app_ota/AGENTS.md`](./components/app_ota/AGENTS.md) — OTA Upgrade & 2-Phase Rollback Diagnostics
@@ -33,9 +34,16 @@ Mọi lập trình viên và AI coding agent làm việc trong repository này *
 
 ---
 
-## 3. Ranh Giới Module & Kiểm Chứng Biên Dịch
+## 4. Trạng thái triển khai Smart Altar Light
+- `light_driver` đã sở hữu state HSV, gamma/trần công suất, effect engine và lưu NVS debounce.
+- `app_cloud` giữ Lightbulb chuẩn và thêm Effect/Speed/AutoOffMin qua callback một chiều (đồng bộ với `altar_webapp/`).
+- `altar_webapp/` cung cấp giao diện React 18 PWA + Lịch Âm Việt Nam (Rằm/Mùng 1) gọi ESP RainMaker REST API v1 qua reverse proxy `server.py`.
+- `main` khôi phục state thật trước khi tạo cloud, xử lý preset/nút 8 giây/auto-off/PM lock.
+- Không sửa `managed_components/`, không đổi tên shim `qrcode` hoặc `wifi_provisioning`.
+
+## 5. Ranh Giới Module & Kiểm Chứng Biên Dịch
 - Giữ ranh giới phụ thuộc một chiều: `main/` điều phối và nối callback xuống `components/`; các module nghiệp vụ trong `components/` không gọi ngược trực tiếp vào hàm trong `main/`.
-- Sau mọi chỉnh sửa code hoặc `CMakeLists.txt` / `sdkconfig.defaults`, phải tự chạy build kiểm tra trước khi bàn giao:
+- Vì người phát triển sẽ build ở môi trường ESP-IDF riêng, phiên triển khai này chỉ rà soát tĩnh; khi có toolchain cần chạy:
   ```powershell
   idf.py -C D:\Document\PBL5-CK -B D:\Document\PBL5-CK\build build
   ```

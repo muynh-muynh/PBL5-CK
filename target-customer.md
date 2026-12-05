@@ -1,6 +1,11 @@
 # Đặc Thù Công Dụng & Đối Tượng Mục Tiêu (Target Customers)
 
-## 1. Những công nghệ đã có trong dự án dùng lại được ngay
+## 3. Trạng thái hiện thực trong firmware
+
+- Gia đình: hiệu ứng Candle, Auto Off và thao tác nút vật lý đa cử chỉ đã được nối trong `main/app_driver.c`.
+- Chùa chiền: preset Halo vàng, độ sáng giới hạn/gamma và schedule RainMaker đã được hỗ trợ; lịch Âm vẫn do app/backend quy đổi sang lịch Dương.
+- Nhà thờ: fade/gamma và các tham số Effect/Speed/Auto Off có thể dùng cho scene/group RainMaker; việc bật Scenes phụ thuộc API phiên RainMaker đã cài và cần xác nhận khi build.
+
 
 - **BLE Provisioning + QR Code**: Người dùng / ban quản lý chùa, nhà thờ chỉ cần quét QR trên điện thoại để kết nối đèn vào Wi-Fi mà không cần cấu hình phức tạp.
 - **ESP RainMaker Cloud + App**: Bật/tắt từ xa khi đi vắng (ví dụ đi công tác, du lịch vẫn thắp hương/bật đèn bàn thờ từ xa), chỉnh độ sáng, màu sắc theo nhóm nhiều đèn.

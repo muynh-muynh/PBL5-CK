@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/rmaker/:path*",
+      "destination": "https://api.rainmaker.espressif.com/:path*"
+    }
+  ]
+}

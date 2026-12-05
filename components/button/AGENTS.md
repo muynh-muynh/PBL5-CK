@@ -1,19 +1,15 @@
 # AGENTS.md — `components/button/` (Physical Button HAL)
 
 ## 1. Bối cảnh & Vai trò
-`button` (`iot_button`) là lớp HAL xử lý nút nhấn vật lý (hỗ trợ cả GPIO và ADC button) với cơ chế chống dội (debounce) bằng software timer và phân loại đa cử chỉ: nhấn đơn, nhấn đúp, nhấn lặp, nhấn giữ. Đây là thành phần cốt lõi để đảm bảo người lớn tuổi sử dụng đèn bàn thờ trực tiếp không cần điện thoại.
+`button` cung cấp HAL `iot_button` cho GPIO/ADC, chống dội và phân loại đơn chạm, đúp chạm, nhấn lặp và nhấn giữ. Firmware Smart Altar Light dùng các sự kiện này để phục vụ người dùng lớn tuổi.
 
 ## 2. Thành phần tệp
-- `include/iot_button.h` & `iot_button.c`: Máy trạng thái sự kiện nút nhấn (`BUTTON_SINGLE_CLICK`, `BUTTON_DOUBLE_CLICK`, `BUTTON_PRESS_REPEAT`, `BUTTON_LONG_PRESS_START`, `BUTTON_LONG_PRESS_HOLD`).
-- `include/button_gpio.h` & `button_gpio.c`: Đọc mức logic GPIO.
-- `include/button_adc.h` & `button_adc.c`: Đọc nút nhấn thang điện trở ADC.
-- `Kconfig`: Cấu hình chu kỳ quét và ngưỡng thời gian nhấn giữ/nhấn đúp.
+- `include/iot_button.h` và `iot_button.c`: máy trạng thái sự kiện và callback.
+- `include/button_gpio.h`, `button_gpio.c`: đọc nút GPIO active-low/active-high.
+- `Kconfig`: chu kỳ quét, debounce, ngưỡng click và ngưỡng long press.
 
 ## 3. Luồng hoạt động
-1. `app_driver_init()` gọi `iot_button_create(&btn_cfg)` với `BUTTON_TYPE_GPIO` và chân `LIGHT_BUTTON_GPIO`.
-2. Đăng ký các callback bằng `iot_button_register_cb()` cho từng sự kiện (`BUTTON_SINGLE_CLICK`, `BUTTON_DOUBLE_CLICK`, `BUTTON_LONG_PRESS_START`).
-3. Timer nội bộ định kỳ lấy mẫu chân GPIO, lọc nhiễu và phát sự kiện tới callback tương ứng.
+`main/app_driver.c` tạo một GPIO button, đăng ký callback cho single click, double click, press repeat và long-press start. Ngưỡng long press mặc định là 8 giây; việc phát hiện vẫn do state machine của HAL, không có polling tự chế trong `main`.
 
 ## 4. Quy tắc cho Agent & Người phát triển
-- Giữ nguyên logic chống dội trong `iot_button.c`; không tự viết vòng lặp polling GPIO ở `main/`.
-- Nếu mạch sản phẩm thật dùng nút cảm ứng (Touch/Active-High), chỉ cần chỉnh `LIGHT_BUTTON_ACTIVE_LEVEL` trong `board_*.h`.
+Giữ nguyên debounce/state machine của `iot_button`. Khi cần thay đổi trải nghiệm người dùng, chỉnh Kconfig hoặc callback ở `main`; không tự đọc GPIO trong ứng dụng. `BUTTON_PRESS_REPEAT` có thể cung cấp bộ đếm repeat cho thao tác chu kỳ độ sáng.
