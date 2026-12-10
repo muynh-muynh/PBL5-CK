@@ -44,7 +44,7 @@ typedef struct {
 static const struct { light_effect_t fx; uint16_t h; uint8_t s; uint8_t b; uint8_t speed; } s_presets[] = {
     {LIGHT_FX_CANDLE, 30, 90, 45, 5},
     {LIGHT_FX_HALO, 45, 80, 50, 3},
-    {LIGHT_FX_STATIC, 35, 40, 80, 5},
+    {LIGHT_FX_STATIC, 36, 20, 80, 5},
     {LIGHT_FX_STATIC, 30, 90, 12, 5},
 };
 
@@ -184,16 +184,23 @@ void app_driver_init(void)
 
 esp_err_t app_driver_set_state(bool state)
 {
+    if (g_output_state == state) {
+        if (state) arm_auto_off();
+        return ESP_OK;
+    }
     g_output_state = state;
-    esp_err_t err = light_driver_set_switch(state);
-    if (err != ESP_OK) return err;
     if (state) {
+        if (s_pm_release_timer) esp_timer_stop(s_pm_release_timer);
         app_pm_lock_acquire();
         light_driver_set_effect(g_effect);
         light_driver_set_hsv(g_hue, g_saturation, g_brightness);
+        esp_err_t err = light_driver_set_switch(true);
+        if (err != ESP_OK) return err;
         arm_auto_off();
     } else {
         if (s_auto_off_timer) esp_timer_stop(s_auto_off_timer);
+        esp_err_t err = light_driver_set_switch(false);
+        if (err != ESP_OK) return err;
         if (s_pm_release_timer) {
             esp_timer_stop(s_pm_release_timer);
             esp_timer_start_once(s_pm_release_timer, 850000);

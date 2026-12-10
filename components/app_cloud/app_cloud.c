@@ -19,19 +19,11 @@ static esp_rmaker_param_t *s_speed_param;
 static esp_rmaker_param_t *s_auto_off_param;
 static const char *s_effect_values[] = {"Static", "Candle", "Halo", "Breath"};
 
-static esp_err_t write_cb(const esp_rmaker_device_t *device, const esp_rmaker_param_t *param,
-                          const esp_rmaker_param_val_t val, void *priv, esp_rmaker_write_ctx_t *ctx)
+static esp_err_t apply_single_param(const esp_rmaker_param_t *param, esp_rmaker_param_val_t val)
 {
-    (void)device;
-    (void)priv;
     const char *name = esp_rmaker_param_get_name(param);
-    if (ctx) {
-        ESP_LOGI(TAG, "write '%s' from %s", name, esp_rmaker_device_cb_src_to_str(ctx->src));
-    }
     esp_err_t err = ESP_OK;
-    if (strcmp(name, ESP_RMAKER_DEF_POWER_NAME) == 0 && s_callbacks.set_power) {
-        err = s_callbacks.set_power(val.val.b);
-    } else if (strcmp(name, ESP_RMAKER_DEF_BRIGHTNESS_NAME) == 0 && s_callbacks.set_brightness) {
+    if (strcmp(name, ESP_RMAKER_DEF_BRIGHTNESS_NAME) == 0 && s_callbacks.set_brightness) {
         err = s_callbacks.set_brightness(val.val.i);
     } else if (strcmp(name, ESP_RMAKER_DEF_HUE_NAME) == 0 && s_callbacks.set_hue) {
         err = s_callbacks.set_hue(val.val.i);
@@ -52,9 +44,42 @@ static esp_err_t write_cb(const esp_rmaker_device_t *device, const esp_rmaker_pa
         err = s_callbacks.set_auto_off(val.val.i);
     }
     if (err == ESP_OK) {
-        err = esp_rmaker_param_update_and_report(param, val);
+        esp_rmaker_param_update(param, val);
     }
     return err;
+}
+
+static esp_err_t bulk_write_cb(const esp_rmaker_device_t *device, const esp_rmaker_param_write_req_t write_req[],
+                               uint8_t count, void *priv_data, esp_rmaker_write_ctx_t *ctx)
+{
+    (void)device;
+    (void)priv_data;
+    if (ctx) {
+        ESP_LOGI(TAG, "bulk write (%u params) from %s", count, esp_rmaker_device_cb_src_to_str(ctx->src));
+    }
+    const esp_rmaker_param_t *power_param = NULL;
+    bool power_val = false;
+
+    /* Pass 1: apply color, brightness, effect, speed, auto-off together before power state */
+    for (uint8_t i = 0; i < count; ++i) {
+        const char *name = esp_rmaker_param_get_name(write_req[i].param);
+        if (strcmp(name, ESP_RMAKER_DEF_POWER_NAME) == 0) {
+            power_param = write_req[i].param;
+            power_val = write_req[i].val.val.b;
+            continue;
+        }
+        apply_single_param(write_req[i].param, write_req[i].val);
+    }
+
+    /* Pass 2: apply Power last so turning ON already uses the new color/effect, and already-ON is a no-op */
+    if (power_param && s_callbacks.set_power) {
+        if (s_callbacks.set_power(power_val) == ESP_OK) {
+            esp_rmaker_param_update(power_param, esp_rmaker_bool(power_val));
+        }
+    }
+
+    esp_rmaker_report_updated_params();
+    return ESP_OK;
 }
 
 esp_err_t app_cloud_init(const app_cloud_config_t *config)
@@ -66,7 +91,7 @@ esp_err_t app_cloud_init(const app_cloud_config_t *config)
     if (!node) return ESP_FAIL;
     s_light_device = esp_rmaker_lightbulb_device_create(config->device_name ? config->device_name : "Altar Light", NULL, config->default_power);
     if (!s_light_device) return ESP_FAIL;
-    esp_rmaker_device_add_cb(s_light_device, write_cb, NULL);
+    esp_rmaker_device_add_bulk_cb(s_light_device, bulk_write_cb, NULL);
     esp_rmaker_device_add_param(s_light_device, esp_rmaker_brightness_param_create(ESP_RMAKER_DEF_BRIGHTNESS_NAME, config->default_brightness));
     esp_rmaker_device_add_param(s_light_device, esp_rmaker_hue_param_create(ESP_RMAKER_DEF_HUE_NAME, config->default_hue));
     esp_rmaker_device_add_param(s_light_device, esp_rmaker_saturation_param_create(ESP_RMAKER_DEF_SATURATION_NAME, config->default_saturation));

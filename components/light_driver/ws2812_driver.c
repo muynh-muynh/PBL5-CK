@@ -11,7 +11,8 @@
 static const char *TAG = "ws2812_driver";
 #define WS2812_SPI_HOST SPI2_HOST
 #define WS2812_SPI_CLOCK_HZ 3200000
-#define WS2812_RESET_BYTES 120 /* 300 us at 3.2 MHz */
+#define WS2812_LEAD_RESET_BYTES 24 /* 60 us guaranteed LOW before frame */
+#define WS2812_RESET_BYTES 120     /* 300 us guaranteed LOW latch after frame */
 static const uint8_t s_lut[4] = {0x88, 0x8e, 0xe8, 0xee};
 static spi_device_handle_t s_spi;
 static rgb_color_t *s_pixels;
@@ -25,11 +26,11 @@ esp_err_t ws2812_init(int gpio_num, uint16_t num_leds)
 {
     if (s_spi) return ESP_OK;
     if (gpio_num < 0 || num_leds == 0) return ESP_ERR_INVALID_ARG;
-    s_count = num_leds; s_dma_size = (size_t)num_leds * 12U + WS2812_RESET_BYTES;
+    s_count = num_leds; s_dma_size = WS2812_LEAD_RESET_BYTES + (size_t)num_leds * 12U + WS2812_RESET_BYTES;
     s_pixels = calloc(num_leds, sizeof(*s_pixels));
     s_dma = heap_caps_calloc(1, s_dma_size, MALLOC_CAP_DMA);
     if (!s_pixels || !s_dma) { free(s_pixels); free(s_dma); s_pixels = NULL; s_dma = NULL; return ESP_ERR_NO_MEM; }
-    spi_bus_config_t bus = {.mosi_io_num = gpio_num, .miso_io_num = -1, .sclk_io_num = -1, .quadwp_io_num = -1, .quadhd_io_num = -1, .max_transfer_sz = s_dma_size};
+    spi_bus_config_t bus = {.mosi_io_num = gpio_num, .miso_io_num = -1, .sclk_io_num = -1, .quadwp_io_num = -1, .quadhd_io_num = -1, .data_io_default_level = 0, .max_transfer_sz = (int)s_dma_size};
     esp_err_t err = spi_bus_initialize(WS2812_SPI_HOST, &bus, SPI_DMA_CH_AUTO);
     if (err != ESP_OK) goto fail;
     spi_device_interface_config_t dev = {.clock_speed_hz = WS2812_SPI_CLOCK_HZ, .mode = 0, .spics_io_num = -1, .queue_size = 1};
@@ -55,7 +56,9 @@ esp_err_t ws2812_clear(void) { return ws2812_set_all(0,0,0); }
 esp_err_t ws2812_refresh(void)
 {
     if (!s_spi || !s_dma || !s_pixels) return ESP_ERR_INVALID_STATE;
-    uint8_t *p=s_dma;
+    uint8_t *p = s_dma;
+    memset(p, 0, WS2812_LEAD_RESET_BYTES);
+    p += WS2812_LEAD_RESET_BYTES;
     for(uint16_t i=0;i<s_count;i++){ encode(s_pixels[i].g,p);p+=4; encode(s_pixels[i].r,p);p+=4; encode(s_pixels[i].b,p);p+=4; }
     memset(p,0,WS2812_RESET_BYTES);
     spi_transaction_t tx={.length=s_dma_size*8,.tx_buffer=s_dma};

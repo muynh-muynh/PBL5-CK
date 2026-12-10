@@ -24,16 +24,16 @@ const EFFECTS = [
   { id: "Static", icon: "✨", title: "Tĩnh Trang Nghiêm", desc: "Ánh sáng ổn định, dịu mắt" },
   { id: "Candle", icon: "🕯️", title: "Ánh Nến Tâm Linh", desc: "Lập lòe tự nhiên thay nến thật" },
   { id: "Halo", icon: "🪷", title: "Hào Quang Hoa Sen", desc: "Sóng vàng chuyển sắc êm 8 LED" },
-  { id: "Breath", icon: "🧘", title: "Nhịp Thở Thiền", desc: "Sáng mờ chu kỳ 3.6s tịnh tâm" },
+  { id: "Breath", icon: "🧘", title: "Nhịp Thở Thiền", desc: "Nhịp tĩnh tâm 6 lần/phút (10s), êm dịu" },
 ];
 
 const SACRED_SWATCHES = [
-  { label: "Vàng Trầm", hue: 35, sat: 85, css: "#f4a62a" },
-  { label: "Lửa Nến", hue: 26, sat: 94, css: "#ff7b1c" },
-  { label: "Kim Liên", hue: 44, sat: 90, css: "#ffd23f" },
-  { label: "Trắng Ấm", hue: 38, sat: 38, css: "#ffe8c2" },
+  { label: "Vàng Trầm", hue: 35, sat: 88, css: "#f4a62a" },
+  { label: "Lửa Nến", hue: 24, sat: 95, css: "#ff7b1c" },
+  { label: "Kim Liên", hue: 46, sat: 92, css: "#ffd23f" },
+  { label: "Trắng Ấm", hue: 36, sat: 18, css: "#fff3db" },
   { label: "Hồng Phúc", hue: 8, sat: 95, css: "#ff4733" },
-  { label: "Ngọc Bích", hue: 155, sat: 70, css: "#4ad69d" },
+  { label: "Ngọc Bích", hue: 155, sat: 72, css: "#4ad69d" },
 ];
 
 const AUTO_OFF_OPTIONS = [
@@ -61,14 +61,14 @@ const SACRED_SCENES = [
   {
     tag: "Nhà thờ • Cầu nguyện",
     title: "🙏 Giờ Kinh Tĩnh Tâm",
-    desc: "Ánh trắng ấm dịu nhẹ 32% kết hợp nhịp thở êm ả lúc suy niệm.",
-    patch: { Power: true, Hue: 36, Saturation: 45, Brightness: 32, Effect: "Breath", AutoOffMin: 0 },
+    desc: "Ánh trắng ấm dịu nhẹ 45% kết hợp nhịp thở êm ả lúc suy niệm.",
+    patch: { Power: true, Hue: 36, Saturation: 22, Brightness: 45, Effect: "Breath", AutoOffMin: 0 },
   },
   {
     tag: "Nhà thờ • Cử hành lễ",
     title: "⛪ Thánh Lễ Sáng Rõ",
     desc: "Chiếu sáng kiến trúc đồng loạt 95%, tông vàng trắng trang trọng.",
-    patch: { Power: true, Hue: 38, Saturation: 40, Brightness: 95, Effect: "Static", AutoOffMin: 0 },
+    patch: { Power: true, Hue: 36, Saturation: 18, Brightness: 95, Effect: "Static", AutoOffMin: 0 },
   },
 ];
 
@@ -134,8 +134,10 @@ function LotusVisualizer({ power, hue, saturation, brightness, effect, onToggleP
         v = Math.max(12, brightness * (0.28 + 0.72 * wave));
         h = (hue + Math.round(wave * 16)) % 360;
       } else if (effect === "Breath") {
-        const breath = 0.18 + 0.82 * (0.5 * (1 - Math.cos(tick * 0.11)));
-        v = Math.max(10, brightness * breath);
+        const ms = (tick * 60) % 10000;
+        const phase = ms < 4200 ? ms / 4200 : 1 - (ms - 4200) / 5800;
+        const breath = 0.35 + 0.65 * (0.5 * (1 - Math.cos(phase * Math.PI)));
+        v = Math.max(22, brightness * breath);
       }
 
       const color = power ? hsvToCss(h, saturation, Math.max(25, v)) : "rgba(60,45,35,0.45)";
@@ -537,7 +539,7 @@ function App() {
                         onClick=${() =>
                           sendPatchImmediate(
                             currentNode,
-                            { Power: true, Effect: ef.id },
+                            currentNode.power ? { Effect: ef.id } : { Power: true, Effect: ef.id },
                             `Đã chuyển hiệu ứng: ${ef.title}`
                           )}
                       >
@@ -560,7 +562,9 @@ function App() {
                         onClick=${() =>
                           sendPatchImmediate(
                             currentNode,
-                            { Power: true, Hue: sw.hue, Saturation: sw.sat },
+                            currentNode.power
+                              ? { Hue: sw.hue, Saturation: sw.sat }
+                              : { Power: true, Hue: sw.hue, Saturation: sw.sat },
                             `Màu: ${sw.label}`
                           )}
                       >

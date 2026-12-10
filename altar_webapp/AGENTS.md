@@ -5,7 +5,7 @@
 
 ## 2. Thành phần tệp
 - `index.html`, `manifest.json`, `icon.svg`, `styles.css`: Khung PWA hỗ trợ iOS Safe Area, icon Hoa Sen và giao diện tông Vàng Kim – Sơn Mài trang nghiêm.
-- `js/app.js`: Giao diện React 18 gồm 4 phân khu (`Đèn Thờ`, `Lịch Âm`, `Không Gian`, `Thiết Bị`) và bộ mô phỏng trực quan 8 hạt LED WS2812B thời gian thực.
+- `js/app.js`: Giao diện React 18 gồm 4 phân khu (`Đèn Thờ`, `Lịch Âm`, `Không Gian`, `Thiết Bị`), bảng màu tâm linh đã cân chỉnh gamma phần cứng WS2812B (`Vàng Trầm` vs `Trắng Ấm` ~3000K tách biệt rõ), gửi lệnh đổi màu không lặp lại `Power: true` khi đèn đã bật, và bộ mô phỏng trực quan 8 hạt LED WS2812B thời gian thực.
 - `js/lunar.js`: Thuật toán **Âm lịch Việt Nam (Hồ Ngọc Đức, UTC+7)** tính ngày Âm, Can Chi và quét tự động các ngày Sóc (Mùng 1), Vọng (Rằm 15) sắp tới.
 - `js/rainmaker.js`: Client giao tiếp REST API ESP RainMaker (`/v1/login2`, `/v1/user/nodes`, `/v1/user/nodes/params`, `/v1/user/node_group`), đóng gói payload `Schedule` chuẩn `esp_rmaker_schedule.c` và hỗ trợ **Chế độ Demo 1-chạm**.
 - `server.py` & `start_webapp.bat`: Máy chủ HTTP nội bộ bằng Python chuẩn (không cần cài thư viện ngoài) tích hợp Reverse Proxy `/rmaker/*` → `https://api.rainmaker.espressif.com/*` để tránh hoàn toàn lỗi CORS trên Safari iPhone.

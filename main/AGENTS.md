@@ -10,7 +10,7 @@
 - `include/board_*.h`: GPIO vòng LED/nút, trần công suất và hướng vòng.
 
 ## 3. Luồng hoạt động
-`app_driver_init()` khởi tạo iot_button và light_driver, sau đó nạp Power/Hue/Saturation/Brightness/Effect/Speed thực. `app_main()` truyền snapshot vào `app_cloud_config_t`. Một chạm đảo Power; hai chạm xoay bốn preset và đồng bộ Power/Brightness/HSV/Effect lên cloud; press repeat từ lần thứ ba xoay độ sáng và báo cáo Brightness về cloud; giữ đủ 8 giây nháy đỏ rồi factory reset. Auto-off dùng esp_timer; PM lock chỉ nhả sau fade-out cuối.
+`app_driver_init()` khởi tạo iot_button và light_driver, sau đó nạp Power/Hue/Saturation/Brightness/Effect/Speed thực. `app_main()` truyền snapshot vào `app_cloud_config_t`. `app_driver_set_state()` bỏ qua lệnh bật lặp lại khi đèn đã bật để không làm gián đoạn hiệu ứng chuyển màu mượt. Một chạm đảo Power; hai chạm xoay bốn preset và đồng bộ Power/Brightness/HSV/Effect lên cloud; press repeat từ lần thứ ba xoay độ sáng và báo cáo Brightness về cloud; giữ đủ 8 giây nháy đỏ rồi factory reset. Auto-off dùng esp_timer; PM lock chỉ nhả sau fade-out cuối.
 
 ## 4. Quy tắc cho Agent & Người phát triển
 Không viết logic MQTT/OTA/PM trong main. Chỉ thay đổi wiring trong board header. Không dùng polling GPIO riêng. Khi đổi callback hoặc API phải cập nhật header và AGENTS tương ứng. Firmware không xử lý lịch Âm; backend/app chuyển sang lịch Dương.

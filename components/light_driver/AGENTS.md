@@ -5,8 +5,8 @@
 
 ## 2. Thành phần tệp
 - `include/light_driver.h`: API tương thích cũ và API effect/speed/readiness mới.
-- `light_driver.c`: trạng thái, mutex framebuffer, gamma LUT, debounce NVS, task `light_fx` 30 FPS, static/candle/halo/breath và trạng thái provisioning/reset.
-- `ws2812_driver.c` / `include/ws2812_driver.h`: mã hóa GRB, DMA buffer và reset khoảng 300 us qua SPI.
+- `light_driver.c`: trạng thái, mutex framebuffer, gamma LUT, nội suy chuyển màu RGB S-curve 280 ms nguyên (không FPU), sóng cosin liên tục sub-pixel (`wave^3`, nền 18%) cho `Halo`, nhịp thở tĩnh tâm 6 nhịp/phút (chu kỳ 10s, đáy 35%) cho `Breath`, debounce NVS, task `light_fx` 30 FPS (stack 2560 B), và trạng thái provisioning/reset.
+- `ws2812_driver.c` / `include/ws2812_driver.h`: mã hóa GRB, DMA buffer và xung LOW khóa trước (60 us) + reset sau (300 us) qua SPI (`data_io_default_level = 0`).
 - `iot_led.c` / `include/iot_led.h`: driver LEDC legacy, giữ để tương thích ứng dụng cũ.
 
 ## 3. Luồng hoạt động
