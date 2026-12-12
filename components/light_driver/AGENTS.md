@@ -6,11 +6,11 @@
 ## 2. Thành phần tệp
 - `include/light_driver.h`: API tương thích cũ và API effect/speed/readiness mới.
 - `light_driver.c`: trạng thái, mutex framebuffer, gamma LUT, nội suy chuyển màu RGB S-curve 280 ms nguyên (không FPU), sóng cosin liên tục sub-pixel (`wave^3`, nền 18%) cho `Halo`, nhịp thở tĩnh tâm 6 nhịp/phút (chu kỳ 10s, đáy 35%) cho `Breath`, debounce NVS, task `light_fx` 30 FPS (stack 2560 B), và trạng thái provisioning/reset.
-- `ws2812_driver.c` / `include/ws2812_driver.h`: mã hóa GRB, DMA buffer và xung LOW khóa trước (60 us) + reset sau (300 us) qua SPI (`data_io_default_level = 0`).
+- `ws2812_driver.c` / `include/ws2812_driver.h`: mã hóa GRB, DMA buffer và xung LOW khóa trước (60 us) + reset sau (300 us) qua SPI (`data_io_default_level = 0`), hỗ trợ `ws2812_add_mirror_gpio()` để xuất đồng bộ tín hiệu `SPI2 MOSI` ra thêm chân GPIO thứ 2 qua GPIO Matrix.
 - `iot_led.c` / `include/iot_led.h`: driver LEDC legacy, giữ để tương thích ứng dụng cũ.
 
 ## 3. Luồng hoạt động
-`main` gọi `light_driver_init()` với GPIO, số LED, công suất tối đa và hướng vòng. Driver đọc blob có `version`/kích thước hợp lệ, khởi tạo WS2812 và task effect. Mọi thay đổi trạng thái được khóa mutex, render ra framebuffer rồi đánh dấu dirty; một one-shot timer chỉ ghi NVS sau 2 giây yên tĩnh. Task effect block khi tắt hoặc static ổn định.
+`main` gọi `light_driver_init()` với GPIO chính, GPIO đồng bộ tùy chọn (`gpio_ws2812_mirror`), số LED, công suất tối đa và hướng vòng. Driver đọc blob có `version`/kích thước hợp lệ, khởi tạo WS2812 (và ánh xạ mirror GPIO nếu được bật) cùng task effect. Mọi thay đổi trạng thái được khóa mutex, render ra framebuffer rồi đánh dấu dirty; một one-shot timer chỉ ghi NVS sau 2 giây yên tĩnh. Task effect block khi tắt hoặc static ổn định.
 
 ## 4. Quy tắc cho Agent & Người phát triển
 Giữ HSV lưu ở miền 0–360/0–100 và chỉ gamma ở tầng xuất. Không dùng double/FPU trong vòng lặp frame. Không ghi NVS mỗi lần set. Giữ byte order GRB, DMA-capable buffer và reset tối thiểu 280 us. Effect nội bộ không ghi NVS và phải được ưu tiên hơn effect người dùng.

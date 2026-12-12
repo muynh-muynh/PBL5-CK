@@ -7,7 +7,7 @@
 - `app_main.c`: khởi tạo storage, PM, driver, Wi-Fi, Cloud, OTA và Insights; lấy snapshot thật sau khi driver khôi phục NVS.
 - `app_driver.c`: callback nút 1/2/3 chạm và giữ 8 giây, preset, auto-off, PM lock và callback cloud.
 - `include/app_priv.h`: mặc định, state snapshot và prototype ứng dụng.
-- `include/board_*.h`: GPIO vòng LED/nút, trần công suất và hướng vòng.
+- `include/board_*.h`: GPIO vòng LED (gồm `LIGHT_WS2818_GPIO` chính và `LIGHT_WS2818_GPIO_2` đồng bộ tùy chọn)/nút, trần công suất và hướng vòng.
 
 ## 3. Luồng hoạt động
 `app_driver_init()` khởi tạo iot_button và light_driver, sau đó nạp Power/Hue/Saturation/Brightness/Effect/Speed thực. `app_main()` truyền snapshot vào `app_cloud_config_t`. `app_driver_set_state()` bỏ qua lệnh bật lặp lại khi đèn đã bật để không làm gián đoạn hiệu ứng chuyển màu mượt. Một chạm đảo Power; hai chạm xoay bốn preset và đồng bộ Power/Brightness/HSV/Effect lên cloud; press repeat từ lần thứ ba xoay độ sáng và báo cáo Brightness về cloud; giữ đủ 8 giây nháy đỏ rồi factory reset. Auto-off dùng esp_timer; PM lock chỉ nhả sau fade-out cuối.

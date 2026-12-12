@@ -150,6 +150,7 @@ void app_driver_init(void)
     }
     light_driver_config_t driver_cfg = {
         .gpio_ws2812 = LIGHT_WS2818_GPIO,
+        .gpio_ws2812_mirror = LIGHT_WS2818_GPIO_2,
         .num_leds = LIGHT_WS2818_NUM_LEDS,
         .max_brightness_pct = LIGHT_MAX_BRIGHTNESS_PCT,
         .ring_start_offset = LIGHT_RING_START_OFFSET,

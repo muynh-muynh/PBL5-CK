@@ -34,6 +34,7 @@ enum light_mode {
 
 typedef struct {
     gpio_num_t gpio_ws2812;
+    gpio_num_t gpio_ws2812_mirror; /* Optional 2nd synced data GPIO (>0 and != gpio_ws2812; 0 or GPIO_NUM_NC = disabled) */
     uint16_t num_leds;
     gpio_num_t gpio_red;
     gpio_num_t gpio_green;

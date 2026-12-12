@@ -462,6 +462,10 @@ esp_err_t light_driver_init(light_driver_config_t *config)
 
     err = ws2812_init(config->gpio_ws2812, s_led_count);
     if (err != ESP_OK) return err;
+    if (config->gpio_ws2812_mirror > 0 && config->gpio_ws2812_mirror != config->gpio_ws2812) {
+        err = ws2812_add_mirror_gpio(config->gpio_ws2812_mirror);
+        if (err != ESP_OK) return err;
+    }
     s_ready = true;
     for (uint16_t i = 0; i < s_led_count; ++i) {
         s_candle_current[i] = 100U;

@@ -5,7 +5,10 @@
 #include <string.h>
 #include "esp_log.h"
 #include "esp_heap_caps.h"
+#include "driver/gpio.h"
 #include "driver/spi_master.h"
+#include "esp_rom_gpio.h"
+#include "soc/spi_periph.h"
 #include "ws2812_driver.h"
 
 static const char *TAG = "ws2812_driver";
@@ -40,6 +43,25 @@ esp_err_t ws2812_init(int gpio_num, uint16_t num_leds)
     return ws2812_refresh();
 fail:
     free(s_pixels); free(s_dma); s_pixels = NULL; s_dma = NULL; return err;
+}
+
+esp_err_t ws2812_add_mirror_gpio(int gpio_num)
+{
+    if (!s_spi) return ESP_ERR_INVALID_STATE;
+    if (gpio_num <= 0 || !GPIO_IS_VALID_OUTPUT_GPIO(gpio_num)) return ESP_ERR_INVALID_ARG;
+    gpio_config_t io_conf = {
+        .pin_bit_mask = (1ULL << gpio_num),
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_ENABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    esp_err_t err = gpio_config(&io_conf);
+    if (err != ESP_OK) return err;
+    gpio_set_level((gpio_num_t)gpio_num, 0);
+    esp_rom_gpio_connect_out_signal((gpio_num_t)gpio_num, spi_periph_signal[WS2812_SPI_HOST].spid_out, false, false);
+    ESP_LOGI(TAG, "WS2812 mirror output ready: GPIO%d", gpio_num);
+    return ws2812_refresh();
 }
 
 esp_err_t ws2812_set_pixel(uint16_t i, uint8_t r, uint8_t g, uint8_t b) { if (!s_pixels || i >= s_count) return ESP_ERR_INVALID_ARG; s_pixels[i] = (rgb_color_t){r,g,b}; return ESP_OK; }
