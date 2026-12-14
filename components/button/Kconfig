@@ -20,7 +20,7 @@ menu "IoT Button"
     config BUTTON_LONG_PRESS_TIME_MS
         int "BUTTON LONG PRESS TIME (MS)"
         range 500 10000
-        default 8000
+        default 4000
 
     config ADC_BUTTON_MAX_CHANNEL
         int "ADC BUTTON MAX CHANNEL"

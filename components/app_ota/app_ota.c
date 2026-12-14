@@ -7,7 +7,6 @@
 
 static const char *TAG = "app_ota";
 
-extern const char ota_server_cert[] asm("_binary_server_crt_start");
 static app_ota_hw_check_cb_t s_hw_check_cb = NULL;
 
 static esp_rmaker_ota_diag_status_t app_ota_diagnostic(esp_rmaker_ota_diag_priv_t *ota_diag_priv, void *priv)
@@ -41,10 +40,10 @@ esp_err_t app_ota_enable(app_ota_hw_check_cb_t hw_check_cb)
 {
     s_hw_check_cb = hw_check_cb;
     esp_rmaker_ota_config_t ota_config = {
-        .server_cert = ota_server_cert,
+        .server_cert = ESP_RMAKER_OTA_DEFAULT_SERVER_CERT,
         .ota_diag = app_ota_diagnostic,
     };
-    esp_err_t err = esp_rmaker_ota_enable(&ota_config, OTA_USING_PARAMS);
+    esp_err_t err = esp_rmaker_ota_enable(&ota_config, OTA_USING_TOPICS);
     if (err == ESP_OK) {
         ESP_LOGI(TAG, "RainMaker OTA Service enabled (2-Phase Rollback Diagnostics)");
     } else {

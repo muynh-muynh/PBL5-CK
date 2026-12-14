@@ -9,7 +9,7 @@
 - `Kconfig`: chu kỳ quét, debounce, ngưỡng click và ngưỡng long press.
 
 ## 3. Luồng hoạt động
-`main/app_driver.c` tạo một GPIO button, đăng ký callback cho single click, double click, press repeat và long-press start. Ngưỡng long press mặc định là 8 giây; việc phát hiện vẫn do state machine của HAL, không có polling tự chế trong `main`.
+`main/app_driver.c` tạo một GPIO button, đăng ký callback cho single click, double click, press repeat và long-press start. Ngưỡng long press mặc định là 4 giây; việc phát hiện vẫn do state machine của HAL, không có polling tự chế trong `main`.
 
 ## 4. Quy tắc cho Agent & Người phát triển
 Giữ nguyên debounce/state machine của `iot_button`. Khi cần thay đổi trải nghiệm người dùng, chỉnh Kconfig hoặc callback ở `main`; không tự đọc GPIO trong ứng dụng. `BUTTON_PRESS_REPEAT` có thể cung cấp bộ đếm repeat cho thao tác chu kỳ độ sáng.
