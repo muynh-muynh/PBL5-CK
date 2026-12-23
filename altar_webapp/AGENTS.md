@@ -14,8 +14,8 @@
 ## 3. Luồng hoạt động
 1. Người dùng chạy `python altar_webapp/server.py` trên máy tính (hoặc deploy lên Vercel) và mở link trên Safari iPhone.
 2. Đăng nhập bằng tài khoản ESP RainMaker (cùng tài khoản đã quét QR BLE cấp Wi-Fi cho ESP32-C3) hoặc bật **Chế độ Demo**.
-3. Khi đổi màu, độ sáng, hiệu ứng (`Static`, `Candle`, `Halo`, `Breath`), hẹn giờ tự tắt (`AutoOffMin`) hoặc lưu lịch Rằm/Mùng 1, `rainmaker.js` gửi `PUT /v1/user/nodes/params` → AWS IoT MQTT → `app_cloud.c` trên ESP32-C3.
+3. Khi đổi màu, độ sáng, hiệu ứng (`Static`, `Candle`, `Halo`, `Breath`, `Rainbow`), hẹn giờ tự tắt/tự bật (`AutoOffMin`, `AutoOnMin`, tối thiểu 1 phút) hoặc lưu lịch Rằm/Mùng 1, `rainmaker.js` gửi `PUT /v1/user/nodes/params` → AWS IoT MQTT → `app_cloud.c` trên ESP32-C3.
 
 ## 4. Quy tắc cho Agent & Người phát triển
-- Giữ đồng bộ tên tham số (`Power`, `Brightness`, `Hue`, `Saturation`, `Effect`, `AutoOffMin`) với `components/app_cloud/include/app_cloud.h`.
+- Giữ đồng bộ tên tham số (`Power`, `Brightness`, `Hue`, `Saturation`, `Effect`, `AutoOffMin`, `AutoOnMin`) với `components/app_cloud/include/app_cloud.h`.
 - Khi tạo lịch `Schedule` đẩy xuống ESP32-C3, độ dài `id` bắt buộc `<= 8` ký tự theo giới hạn `MAX_ID_LEN` của `esp_rmaker_schedule.c`.

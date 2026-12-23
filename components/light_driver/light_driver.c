@@ -280,9 +280,135 @@ static void render_frame(void)
     case LIGHT_FX_STATIC:
         fill_static(base_r, base_g, base_b, disp_brightness);
         break;
+    case LIGHT_FX_WAVE: {
+        /* Sóng nước: hai sóng hình sin lệch pha trôi quanh vòng, đỉnh sáng mềm */
+        uint32_t period = 9000U - (uint32_t)(s_state.speed - 1U) * 700U;
+        for (uint16_t i = 0; i < s_led_count; ++i) {
+            uint32_t pos1 = ((uint32_t)(((uint64_t)s_phase_ms * 256ULL / period) % 256ULL) + (uint32_t)i * 256U / s_led_count) % 256U;
+            uint32_t pos2 = ((uint32_t)(((uint64_t)s_phase_ms * 2ULL * 256ULL / period) % 256ULL) + (uint32_t)i * 256U / s_led_count) % 256U;
+            uint32_t wave = ((raised_cos_256(pos1 > 128U ? 256U - pos1 : pos1) + raised_cos_256(pos2 > 128U ? 256U - pos2 : pos2)) * 10U + 128U) / 256U;
+            uint8_t factor = (uint8_t)(15U + ((85U * wave + 128U) >> 8));
+            write_scaled(i, base_r, base_g, base_b, disp_brightness, factor);
+        }
+        break;
+    }
+    case LIGHT_FX_BLOOM: {
+        /* Bung nở hoa sen: cả vòng nở sáng từ đáy lên đỉnh rồi tan dần */
+        uint32_t period = 5000U - (uint32_t)(s_state.speed - 1U) * 400U;
+        uint32_t pos = (uint32_t)(((uint64_t)s_phase_ms * 256ULL / period) % 256ULL);
+        uint32_t tri = pos > 128U ? 256U - pos : pos;
+        uint32_t shaped = (raised_cos_256(tri) * raised_cos_256(tri) + 128U) >> 8;
+        uint8_t factor = (uint8_t)(20U + ((80U * shaped + 128U) >> 8));
+        for (uint16_t i = 0; i < s_led_count; ++i) {
+            uint16_t center = (uint16_t)(s_led_count / 2U);
+            uint16_t off = center > i ? (uint16_t)(center - i) : (uint16_t)(i - center);
+            uint8_t delay_pct = (uint8_t)(100U - (uint32_t)off * 20U / (center ? center : 1U));
+            uint8_t local = (uint8_t)((uint16_t)factor * delay_pct / 100U);
+            write_scaled(i, base_r, base_g, base_b, disp_brightness, local);
+        }
+        break;
+    }
+    case LIGHT_FX_INCENSE: {
+        /* Nếp khói trầm: dải hồng ánh trầm chuyển màu chậm như khói hương bay */
+        uint32_t period = 15000U - (uint32_t)(s_state.speed - 1U) * 1200U;
+        uint32_t head = (uint32_t)(((uint64_t)s_phase_ms * 256ULL / period) % 256ULL);
+        for (uint16_t i = 0; i < s_led_count; ++i) {
+            uint32_t led_pos = ((uint32_t)i * 256U) / s_led_count;
+            uint32_t d = (led_pos >= head) ? (led_pos - head) : (256U + led_pos - head) % 256U;
+            uint32_t trail = (d * 100U) / 128U; /* đuôi mờ 1/2 vòng sau đầu khói */
+            uint8_t factor = (uint8_t)(trail < 100U ? 100U - trail : 0U);
+            uint16_t smoke_hue = (uint16_t)((s_state.hue + 360U - (((uint32_t)i * 14U) % 45U)) % 360U);
+            uint8_t rr = 0, rg = 0, rb = 0;
+            hsv_to_rgb(smoke_hue, s_state.saturation, 100U, &rr, &rg, &rb);
+            write_scaled(i, rr, rg, rb, disp_brightness, factor);
+        }
+        break;
+    }
+    case LIGHT_FX_AURORA: {
+        /* Quang phổ Bắc Cực: dải màu trôi, biên độ uốn lượn mềm */
+        uint32_t period = 11000U - (uint32_t)(s_state.speed - 1U) * 900U;
+        for (uint16_t i = 0; i < s_led_count; ++i) {
+            uint32_t pos = ((uint32_t)(((uint64_t)s_phase_ms * 256ULL / period) % 256ULL) + (uint32_t)i * 256U / s_led_count) % 256U;
+            uint32_t wave = raised_cos_256(pos > 128U ? 256U - pos : pos);
+            uint16_t aurora_hue = (uint16_t)((s_state.hue + (uint32_t)wave * 50U / 256U) % 360U);
+            uint8_t rr = 0, rg = 0, rb = 0;
+            hsv_to_rgb(aurora_hue, s_state.saturation, 100U, &rr, &rg, &rb);
+            uint8_t factor = (uint8_t)(25U + ((75U * wave + 128U) >> 8));
+            write_scaled(i, rr, rg, rb, disp_brightness, factor);
+        }
+        break;
+    }
+    case LIGHT_FX_VIGIL: {
+        /* Ánh thánh đường: nhịp sáng dập tắt chậm kiểu ánh nến suy niệm */
+        uint32_t cycle = 8000U - (uint32_t)(s_state.speed - 1U) * 600U;
+        uint32_t pos = s_phase_ms % cycle;
+        uint32_t glow_ms = cycle * 15U / 100U; /* 15% đầu/cuối chu kỳ là nhịp lóe */
+        uint32_t factor_256;
+        if (pos < glow_ms) {
+            factor_256 = 256U * pos / (glow_ms ? glow_ms : 1U);
+        } else if (pos < cycle - glow_ms) {
+            factor_256 = 256U;
+        } else {
+            factor_256 = 256U * (cycle - pos) / (glow_ms ? glow_ms : 1U);
+        }
+        uint8_t factor = (uint8_t)(30U + ((70U * factor_256 + 128U) >> 8));
+        for (uint16_t i = 0; i < s_led_count; ++i) write_scaled(i, base_r, base_g, base_b, disp_brightness, factor);
+        break;
+    }
+    case LIGHT_FX_FIRE_FLICKER: {
+        /* Lửa đom đóm: mỗi hạt cháy bập bùng ngẫu nhiên như đống lửa trại */
+        for (uint16_t i = 0; i < s_led_count; ++i) {
+            if (s_phase_ms >= s_candle_next_ms[i]) {
+                s_candle_target[i] = (uint8_t)(30U + random_next() % 71U);
+                s_candle_next_ms[i] = s_phase_ms + 40U + random_next() % 120U;
+            }
+            s_candle_current[i] = (uint8_t)((1U * s_candle_current[i] + 3U * s_candle_target[i]) / 4U);
+            uint16_t fire_hue = (uint16_t)((s_state.hue + 354U) % 360U);
+            uint8_t rr = 0, rg = 0, rb = 0;
+            hsv_to_rgb(fire_hue, s_state.saturation, 100U, &rr, &rg, &rb);
+            write_scaled(i, rr, rg, rb, disp_brightness, s_candle_current[i]);
+        }
+        break;
+    }
+    case LIGHT_FX_COMET: {
+        /* Sao chổi: đầu sáng rực với đuôi mờ dần lướt quanh vòng */
+        uint32_t period = 6000U - (uint32_t)(s_state.speed - 1U) * 500U;
+        uint32_t head = (uint32_t)(((uint64_t)s_phase_ms * 256ULL / period) % 256ULL);
+        for (uint16_t i = 0; i < s_led_count; ++i) {
+            uint32_t led_pos = ((uint32_t)i * 256U) / s_led_count;
+            uint32_t d = (led_pos >= head) ? (led_pos - head) : (256U + led_pos - head) % 256U;
+            uint32_t trail = (d * 100U) / 76U; /* đuôi dài 3/4 vòng */
+            uint8_t factor = (uint8_t)(trail < 100U ? 100U - trail : 0U);
+            write_scaled(i, base_r, base_g, base_b, disp_brightness, factor);
+        }
+        break;
+    }
+    case LIGHT_FX_TWINKLE: {
+        /* Sao đêm: các hạt sáng lấp lánh bật tắt ngẫu nhiên như trời sao */
+        for (uint16_t i = 0; i < s_led_count; ++i) {
+            if (s_phase_ms >= s_candle_next_ms[i]) {
+                s_candle_target[i] = random_next() % 100U < 35U ? (uint8_t)(60U + random_next() % 41U) : 0U;
+                s_candle_next_ms[i] = s_phase_ms + 200U + random_next() % 800U;
+            }
+            s_candle_current[i] = (uint8_t)((3U * s_candle_current[i] + s_candle_target[i]) / 4U);
+            write_scaled(i, base_r, base_g, base_b, disp_brightness, s_candle_current[i]);
+        }
+        break;
+    }
     case LIGHT_FX_BREATH: {
         uint8_t factor = breathing_factor();
         for (uint16_t i = 0; i < s_led_count; ++i) write_scaled(i, base_r, base_g, base_b, disp_brightness, factor);
+        break;
+    }
+    case LIGHT_FX_RAINBOW: {
+        uint32_t period = 8000U - (uint32_t)(s_state.speed - 1U) * 600U;
+        uint32_t base_hue = (uint32_t)(((uint64_t)s_phase_ms * 360ULL / period) % 360ULL);
+        for (uint16_t i = 0; i < s_led_count; ++i) {
+            uint16_t led_hue = (uint16_t)((base_hue + ((uint32_t)i * 360U) / s_led_count) % 360U);
+            uint8_t rr = 0, rg = 0, rb = 0;
+            hsv_to_rgb(led_hue, 100U, 100U, &rr, &rg, &rb);
+            write_scaled(i, rr, rg, rb, disp_brightness, 100U);
+        }
         break;
     }
     case LIGHT_FX_HALO: {
@@ -437,7 +563,7 @@ esp_err_t light_driver_init(light_driver_config_t *config)
     esp_err_t err = app_storage_get(LIGHT_STORE_KEY, &stored, sizeof(stored));
     if (err == ESP_OK && stored.version == LIGHT_STORE_VERSION && stored.size == sizeof(light_store_t) &&
         stored.hue <= 360U && stored.saturation <= 100U && stored.brightness <= 100U &&
-        stored.effect <= LIGHT_FX_BREATH && stored.speed >= 1U && stored.speed <= 10U) {
+        stored.effect < LIGHT_FX_COUNT && stored.speed >= 1U && stored.speed <= 10U) {
         s_state.on = stored.on != 0;
         s_state.hue = stored.hue;
         s_state.saturation = stored.saturation;
@@ -627,7 +753,7 @@ esp_err_t light_driver_get_ctb(uint8_t *color_temperature, uint8_t *brightness)
 
 esp_err_t light_driver_set_effect(light_effect_t effect)
 {
-    if (effect > LIGHT_FX_BREATH) return ESP_ERR_INVALID_ARG;
+    if (effect < 0 || effect >= LIGHT_FX_COUNT) return ESP_ERR_INVALID_ARG;
     s_state.effect = effect;
     return refresh(true);
 }

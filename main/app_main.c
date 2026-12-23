@@ -33,6 +33,8 @@ void app_main(void)
         .default_effect = state.effect,
         .default_speed = state.speed,
         .default_auto_off = state.auto_off_min,
+        .default_auto_on = state.auto_on_min,
+        .default_sync_mode = 0,
         .callbacks = {
             .set_power = app_light_set_power,
             .set_brightness = app_light_set_brightness,
@@ -41,13 +43,19 @@ void app_main(void)
             .set_effect = app_light_set_effect,
             .set_speed = app_light_set_speed,
             .set_auto_off = app_light_set_auto_off,
+            .set_auto_on = app_light_set_auto_on,
+            .set_sync_mode = app_light_set_sync_mode,
         },
     };
     ESP_ERROR_CHECK(app_cloud_init(&cfg));
+    app_driver_sync_init();
     ESP_ERROR_CHECK(app_ota_enable(ota_hw_health_check));
     ESP_ERROR_CHECK(app_insights_enable());
     ESP_ERROR_CHECK(app_cloud_start());
     ESP_ERROR_CHECK(app_wifi_start(POP_TYPE_RANDOM));
     ESP_LOGI(TAG, "Smart Altar Light initialized");
-    while (1) vTaskDelay(pdMS_TO_TICKS(60000));
+    while (1) {
+        vTaskDelay(pdMS_TO_TICKS(5000));
+        app_pm_print_stats();
+    }
 }

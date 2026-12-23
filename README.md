@@ -7,7 +7,8 @@ Hệ thống **Đèn Bàn Thờ Thông Minh** phát triển trên nền tảng *
 ## Tính năng cốt lõi
 
 - **Cloud Control & Voice Assistant**: Kết nối **ESP RainMaker Cloud** (MQTT/TLS AWS IoT Core), hỗ trợ điều khiển từ xa qua app di động và tích hợp sẵn **Google Home / Google Assistant** thông qua thiết bị chuẩn `Lightbulb` (`Power`, `Brightness`, `Hue`, `Saturation`).
-- **Hiệu ứng vòng LED**: `Static`, `Candle` (ánh nến lập lòe), `Halo` (vòng hào quang quay êm) và `Breath` (thở), với tốc độ 1–10, gamma 2.2 và trần công suất mặc định 60%.
+- **Hiệu ứng vòng LED (13 chế độ)**: `Static`, `Candle` (ánh nến lập lòe), `Halo` (hào quang hoa sen), `Breath` (nhịp thở thiền 6 lần/phút), `Rainbow` (cầu vồng xoay), `Wave` (sóng nước dâng lễ), `Bloom` (bung nở hoa sen), `Incense` (nếp khói trầm hương), `Aurora` (quang phổ Bắc Cực), `Vigil` (ánh thánh đường — Âu-Mỹ), `Fire` (lửa đom đóm), `Comet` (sao chổi bay), `Twinkle` (sao đêm lấp lánh) — tốc độ 1–10, gamma 2.2, trần công suất mặc định 60%; 10 preset nút nhấn bám phong tục Á, Âu-Mỹ và toàn cầu.
+- **Đồng Bộ Đôi ESP-NOW (2 đèn thờ)**: hai ESP32-C3 ghép đôi qua broadcast ESP-NOW không cần router/Internet; 3 chế độ — **Độc lập**, **Mirror** (đèn B soi nguyên trạng thái đèn A: on/off/HSV/effect/speed/auto), **Nghi lễ** (bấm nút vật lý 1 đèn → 2 đài thắp/tắt cùng lúc); liveness 15 s, dedup seq, giữ cài đặt qua NVS.
 - **Hẹn giờ tắt an toàn**: `AutoOffMin` 0–240 phút, bước 15; khi hết giờ đèn fade-out và báo cáo Power/AutoOffMin về cloud.
 - **Web App / PWA điều khiển & Lịch Âm (`altar_webapp/`)**: Giao diện React 18 tối ưu cho iPhone/Android/PC với mô phỏng 8 LED, tính ngày Rằm/Mùng 1 Âm lịch Việt Nam, quản lý nhóm đèn và Chế độ Demo 1-chạm.
 - **Preset nút nhấn cho người lớn tuổi**: một chạm bật/tắt, hai chạm xoay bốn preset (Candle/Halo/sáng lễ/dịu ban đêm), press repeat từ lần thứ ba xoay độ sáng 20/50/80/100%, giữ 8 giây để reset có cảnh báo đỏ.
@@ -30,6 +31,7 @@ PBL5-CK/
 ├── altar_webapp/               # Giao diện Web App / PWA React 18 + Lịch Âm + Proxy RainMaker
 ├── components/
 │   ├── app_cloud/              # RainMaker Cloud, Local Control, Schedules, SNTP
+│   ├── app_sync/               # Đồng bộ 2 đèn thờ qua ESP-NOW (Mirror / Nghi lễ)
 │   ├── app_ota/                # OTA Upgrade & 2-Phase Rollback Diagnostics
 │   ├── app_pm/                 # Power Management (DFS, Light-sleep, PM Lock, Wi-Fi PS)
 │   ├── app_insights/           # ESP Insights (Shared MQTT + Core Dump)

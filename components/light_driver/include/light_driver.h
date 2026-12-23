@@ -15,7 +15,18 @@ typedef enum {
     LIGHT_FX_CANDLE,
     LIGHT_FX_HALO,
     LIGHT_FX_BREATH,
+    LIGHT_FX_RAINBOW,
+    LIGHT_FX_WAVE,      /* Sóng nhịp điệu trôi quanh vòng LED (Waves) */
+    LIGHT_FX_BLOOM,     /* Bung nở hoa sen: nhịp lóe nở rồi tan (Bloom) */
+    LIGHT_FX_INCENSE,   /* Nếp khói trầm: hồng ánh trầm bay chậm (Incense) */
+    LIGHT_FX_AURORA,    /* Quang phổ Bắc Cực: dải lạnh chảy mềm (Aurora) */
+    LIGHT_FX_VIGIL,     /* Ánh thánh đường: nhịp suy niệm chậm kiểu tụ huyền (Vigil) */
+    LIGHT_FX_FIRE_FLICKER, /* Lửa đom đóm: cháy bập bùng ngẫu nhiên (Fire) */
+    LIGHT_FX_COMET,     /* Sao chổi: đuôi sáng lướt quanh vòng (Comet) */
+    LIGHT_FX_TWINKLE,   /* Sao đêm: các hạt lấp lánh ngẫu nhiên (Twinkle) */
 } light_effect_t;
+
+#define LIGHT_FX_COUNT (LIGHT_FX_TWINKLE + 1)
 
 enum light_mode {
     MODE_NONE = 0,

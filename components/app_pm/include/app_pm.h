@@ -32,6 +32,11 @@ esp_err_t app_pm_lock_release(void);
  */
 bool app_pm_is_locked(void);
 
+/**
+ * @brief Print Power Management stats (PM lock, Wi-Fi PS, DFS/Light-sleep profiling) to stdout.
+ */
+void app_pm_print_stats(void);
+
 #ifdef __cplusplus
 }
 #endif

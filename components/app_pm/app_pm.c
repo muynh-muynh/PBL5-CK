@@ -109,6 +109,31 @@ bool app_pm_is_locked(void)
     return s_pm_lock_acquired;
 }
 
+static const char *wifi_ps_to_str(wifi_ps_type_t ps)
+{
+    switch (ps) {
+    case WIFI_PS_NONE:      return "NONE";
+    case WIFI_PS_MIN_MODEM: return "MIN_MODEM";
+    case WIFI_PS_MAX_MODEM: return "MAX_MODEM";
+    default:                return "UNKNOWN";
+    }
+}
+
+void app_pm_print_stats(void)
+{
+    wifi_ps_type_t ps_type = WIFI_PS_NONE;
+    const char *ps_str = (esp_wifi_get_ps(&ps_type) == ESP_OK) ? wifi_ps_to_str(ps_type) : "N/A";
+    ESP_LOGI(TAG, "=== PM Stats | Lock: %s | Wi-Fi PS: %s ===",
+             s_pm_lock_acquired ? "LOCKED (Light ON)" : "UNLOCKED (Light-sleep allowed)",
+             ps_str);
+#if CONFIG_PM_PROFILING
+    esp_pm_dump_locks(stdout);
+#else
+    ESP_LOGI(TAG, "Enable CONFIG_PM_PROFILING to dump DFS/Light-sleep percentages.");
+#endif
+    fflush(stdout);
+}
+
 #else
 
 esp_err_t app_pm_init(int wakeup_gpio)
@@ -121,5 +146,6 @@ esp_err_t app_pm_init(int wakeup_gpio)
 esp_err_t app_pm_lock_acquire(void) { return ESP_OK; }
 esp_err_t app_pm_lock_release(void) { return ESP_OK; }
 bool app_pm_is_locked(void) { return false; }
+void app_pm_print_stats(void) { ESP_LOGI(TAG, "PM disabled (CONFIG_PM_ENABLE=n)"); }
 
 #endif /* CONFIG_PM_ENABLE */

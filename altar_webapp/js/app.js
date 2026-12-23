@@ -25,6 +25,15 @@ const EFFECTS = [
   { id: "Candle", icon: "🕯️", title: "Ánh Nến Tâm Linh", desc: "Lập lòe tự nhiên thay nến thật" },
   { id: "Halo", icon: "🪷", title: "Hào Quang Hoa Sen", desc: "Sóng vàng chuyển sắc êm 8 LED" },
   { id: "Breath", icon: "🧘", title: "Nhịp Thở Thiền", desc: "Nhịp tĩnh tâm 6 lần/phút (10s), êm dịu" },
+  { id: "Rainbow", icon: "🌈", title: "Cầu Vồng Rực Rỡ", desc: "Dải 7 sắc xoay mượt quanh 8 LED" },
+  { id: "Wave", icon: "🌊", title: "Sóng Nước Dâng Lễ", desc: "Hai sóng lệch pha trôi mềm quanh vòng" },
+  { id: "Bloom", icon: "🌸", title: "Bung Nở Hoa Sen", desc: "Nhịp nở rộ từ tâm đài rồi tan dần" },
+  { id: "Incense", icon: "♨️", title: "Nếp Khói Trầm Hương", desc: "Dải hồng trầm bay chậm như khói hương" },
+  { id: "Aurora", icon: "🌌", title: "Quang Phổ Bắc Cực", desc: "Dải màu trôi uốn lượn huyền ảo" },
+  { id: "Vigil", icon: "⛪", title: "Ánh Thánh Đường", desc: "Nhịp sáng dập tắt kiểu nến suy niệm (Âu-Mỹ)" },
+  { id: "Fire", icon: "🔥", title: "Lửa Đom Đóm", desc: "Cháy bập bùng ngẫu nhiên như lửa trại" },
+  { id: "Comet", icon: "☄️", title: "Sao Chổi Bay", desc: "Đầu sáng rực kéo đuôi mờ quanh vòng" },
+  { id: "Twinkle", icon: "⭐", title: "Sao Đêm Lấp Lánh", desc: "Các hạt bật tắt ngẫu nhiên như trời sao" },
 ];
 
 const SACRED_SWATCHES = [
@@ -36,12 +45,13 @@ const SACRED_SWATCHES = [
   { label: "Ngọc Bích", hue: 155, sat: 72, css: "#4ad69d" },
 ];
 
-const AUTO_OFF_OPTIONS = [
-  { min: 0, label: "Không hẹn tắt" },
+const AUTO_TIMER_OPTIONS = [
+  { min: 0, label: "Không hẹn" },
+  { min: 1, label: "1 phút" },
+  { min: 5, label: "5 phút" },
   { min: 15, label: "15 phút" },
   { min: 30, label: "30 phút" },
   { min: 60, label: "1 giờ" },
-  { min: 90, label: "1.5 giờ" },
   { min: 120, label: "2 giờ" },
 ];
 
@@ -122,6 +132,7 @@ function LotusVisualizer({ power, hue, saturation, brightness, effect, onToggleP
 
       let v = brightness;
       let h = hue;
+      let s = saturation;
       if (!power) {
         v = 0;
       } else if (effect === "Candle") {
@@ -138,9 +149,49 @@ function LotusVisualizer({ power, hue, saturation, brightness, effect, onToggleP
         const phase = ms < 4200 ? ms / 4200 : 1 - (ms - 4200) / 5800;
         const breath = 0.35 + 0.65 * (0.5 * (1 - Math.cos(phase * Math.PI)));
         v = Math.max(22, brightness * breath);
+      } else if (effect === "Rainbow") {
+        h = (Math.round(tick * 5) + i * 45) % 360;
+        s = 100;
+        v = Math.max(25, brightness);
+      } else if (effect === "Wave") {
+        const w1 = 0.5 + 0.5 * Math.sin((tick * 0.12 + (i / 8) * Math.PI * 2) % (Math.PI * 2));
+        const w2 = 0.5 + 0.5 * Math.sin((tick * 0.24 + (i / 8) * Math.PI * 2) % (Math.PI * 2));
+        const wave = Math.min(1, (w1 + w2) * 0.62);
+        v = Math.max(10, brightness * (0.15 + 0.85 * wave));
+      } else if (effect === "Bloom") {
+        const ms = (tick * 60) % 5000;
+        const bloom = 0.5 - 0.5 * Math.cos((ms / 5000) * Math.PI * 2);
+        const centerDist = Math.abs(i - 3.5) / 3.5;
+        v = Math.max(10, brightness * (0.2 + 0.8 * bloom) * (1 - 0.25 * centerDist));
+      } else if (effect === "Incense") {
+        const head = ((tick * 0.05) % 1) * 8;
+        const d = (i - head + 8) % 8;
+        v = Math.max(0, brightness * (1 - d / 6.4));
+        h = (hue + 360 - (i * 14) % 45) % 360;
+      } else if (effect === "Aurora") {
+        const wave = 0.5 + 0.5 * Math.sin(tick * 0.1 + (i / 8) * Math.PI * 2);
+        h = (hue + Math.round(wave * 50)) % 360;
+        v = Math.max(18, brightness * (0.25 + 0.75 * wave));
+      } else if (effect === "Vigil") {
+        const ms = (tick * 60) % 8000;
+        const glow = ms < 1200 ? ms / 1200 : ms > 6800 ? (8000 - ms) / 1200 : 1;
+        v = Math.max(22, brightness * (0.3 + 0.7 * glow));
+      } else if (effect === "Fire") {
+        const pseudo = Math.abs(Math.sin(tick * 0.7 + i * 3.3) * Math.cos(tick * 0.41 + i));
+        h = (hue + 354) % 360;
+        v = Math.max(15, brightness * (0.3 + 0.7 * pseudo));
+      } else if (effect === "Comet") {
+        const head = ((tick * 0.1) % 1) * 8;
+        const d = (i - head + 8) % 8;
+        v = Math.max(0, brightness * Math.max(0, 1 - d / 6));
+      } else if (effect === "Twinkle") {
+        const seed = Math.sin(i * 12.9898 + Math.floor(tick / 4) * 78.233) * 43758.5453;
+        const frac = seed - Math.floor(seed);
+        const tw = frac < 0.35 ? 0.6 + 0.4 * frac / 0.35 : 0.05;
+        v = Math.max(5, brightness * tw);
       }
 
-      const color = power ? hsvToCss(h, saturation, Math.max(25, v)) : "rgba(60,45,35,0.45)";
+      const color = power ? hsvToCss(h, s, Math.max(25, v)) : "rgba(60,45,35,0.45)";
       const glow = power ? `0 0 ${Math.round(8 + (v / 100) * 18)}px ${color}` : "none";
       arr.push({ i, x, y, color, glow, opacity: power ? 0.35 + 0.65 * (v / 100) : 0.35 });
     }
@@ -349,6 +400,8 @@ function App() {
     if (patch.Saturation !== undefined) localFields.saturation = patch.Saturation;
     if (patch.Effect !== undefined) localFields.effect = patch.Effect;
     if (patch.AutoOffMin !== undefined) localFields.autoOffMin = patch.AutoOffMin;
+    if (patch.AutoOnMin !== undefined) localFields.autoOnMin = patch.AutoOnMin;
+    if (patch.SyncMode !== undefined) localFields.syncMode = patch.SyncMode;
     patchLocalNode(node.id, localFields);
 
     try {
@@ -386,6 +439,7 @@ function App() {
         ...(patch.Saturation !== undefined ? { saturation: patch.Saturation } : {}),
         ...(patch.Effect !== undefined ? { effect: patch.Effect } : {}),
         ...(patch.AutoOffMin !== undefined ? { autoOffMin: patch.AutoOffMin } : {}),
+        ...(patch.AutoOnMin !== undefined ? { autoOnMin: patch.AutoOnMin } : {}),
       });
     });
     try {
@@ -633,13 +687,13 @@ function App() {
                   ⏱️ Hẹn giờ tự tắt an toàn (Thắp hương)
                 </div>
                 <div className="card-sub">
-                  Bộ đếm chạy trực tiếp trên ESP32-C3; tự tắt đèn kể cả khi mất Wi-Fi.
+                  Bộ đếm chạy trực tiếp trên ESP32-C3 (tối thiểu 1 phút); tự tắt đèn kể cả khi mất Wi-Fi.
                 </div>
                 <div className="chip-row">
-                  ${AUTO_OFF_OPTIONS.map(
+                  ${AUTO_TIMER_OPTIONS.map(
                     (opt) => html`
                       <button
-                        key=${opt.min}
+                        key=${`off-${opt.min}`}
                         className=${`chip ${currentNode.autoOffMin === opt.min ? "active" : ""}`}
                         onClick=${() =>
                           sendPatchImmediate(
@@ -647,7 +701,7 @@ function App() {
                             { AutoOffMin: opt.min },
                             opt.min > 0
                               ? `Hẹn tự tắt sau ${opt.min} phút`
-                              : "Đã tắt bộ đếm hẹn giờ"
+                              : "Đã tắt bộ đếm hẹn giờ tự tắt"
                           )}
                       >
                         ${opt.label}
@@ -655,6 +709,114 @@ function App() {
                     `
                   )}
                 </div>
+                <div className="slider-group" style=${{ marginTop: "10px" }}>
+                  <div className="slider-header">
+                    <span>Tùy chỉnh tự tắt (0–240 phút)</span>
+                    <span className="slider-val">
+                      ${currentNode.autoOffMin > 0 ? `${currentNode.autoOffMin} phút` : "Không hẹn"}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="240"
+                    step="1"
+                    value=${currentNode.autoOffMin || 0}
+                    onChange=${(e) => {
+                      const val = Number(e.target.value);
+                      sendPatchDebounced(currentNode, { AutoOffMin: val }, { autoOffMin: val });
+                    }}
+                  />
+                </div>
+
+                <hr style=${{ border: "none", borderTop: "1px solid var(--border-gold)", margin: "16px 0" }} />
+
+                <div className="card-title" style=${{ fontSize: "14px" }}>
+                  🌅 Hẹn giờ tự bật đèn
+                </div>
+                <div className="card-sub">
+                  Đếm ngược trên ESP32-C3 khi đèn đang tắt (tối thiểu 1 phút); tự đánh thức mạch và bật đèn.
+                </div>
+                <div className="chip-row">
+                  ${AUTO_TIMER_OPTIONS.map(
+                    (opt) => html`
+                      <button
+                        key=${`on-${opt.min}`}
+                        className=${`chip ${currentNode.autoOnMin === opt.min ? "active" : ""}`}
+                        onClick=${() =>
+                          sendPatchImmediate(
+                            currentNode,
+                            { AutoOnMin: opt.min },
+                            opt.min > 0
+                              ? currentNode.power
+                                ? `Sẽ tự bật sau ${opt.min} phút (đếm từ khi đèn tắt)`
+                                : `Hẹn tự bật sau ${opt.min} phút`
+                              : "Đã tắt bộ đếm hẹn giờ tự bật"
+                          )}
+                      >
+                        ${opt.label}
+                      </button>
+                    `
+                  )}
+                </div>
+                <div className="slider-group" style=${{ marginTop: "10px" }}>
+                  <div className="slider-header">
+                    <span>Tùy chỉnh tự bật (0–240 phút)</span>
+                    <span className="slider-val">
+                      ${currentNode.autoOnMin > 0 ? `${currentNode.autoOnMin} phút` : "Không hẹn"}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="240"
+                    step="1"
+                    value=${currentNode.autoOnMin || 0}
+                    onChange=${(e) => {
+                      const val = Number(e.target.value);
+                      sendPatchDebounced(currentNode, { AutoOnMin: val }, { autoOnMin: val });
+                    }}
+                  />
+                </div>
+
+                <hr style=${{ border: "none", borderTop: "1px solid var(--border-gold)", margin: "16px 0" }} />
+
+                <div className="card-title" style=${{ fontSize: "14px" }}>
+                  🔗 Đồng Bộ Đôi (ESP-NOW giữa 2 đèn thờ)
+                </div>
+                <div className="card-sub">
+                  Kết nối trực tiếp 2 đèn qua sóng Wi-Fi ESP-NOW — không cần Internet, hoạt động cả khi offline.
+                  Chọn cách hai đài đèn cùng thắp:
+                </div>
+                <div className="chip-row">
+                  ${[
+                    { id: 0, label: "Độc lập", icon: "🏮", desc: "Mỗi đèn tự hoạt động" },
+                    { id: 1, label: "Mirror", icon: "🪞", desc: "Hai đèn trông như một" },
+                    { id: 2, label: "Nghi lễ", icon: "🛕", desc: "Nhấn 1 đèn → 2 đèn cùng sáng" },
+                  ].map(
+                    (m) => html`
+                      <button
+                        key=${`sync-${m.id}`}
+                        className=${`chip ${(currentNode.syncMode || 0) === m.id ? "active" : ""}`}
+                        onClick=${() =>
+                          sendPatchImmediate(
+                            currentNode,
+                            { SyncMode: m.id === 0 ? "Independent" : m.id === 1 ? "Mirror" : "Ritual" },
+                            m.id === 0 ? "Đã chuyển sang chế độ Độc lập" : m.id === 1 ? "Đã bật Mirror — hai đèn đồng bộ" : "Đã bật Nghi lễ — lệnh đôi 2 đèn"
+                          )}
+                        title=${m.desc}
+                      >
+                        ${m.icon} ${m.label}
+                      </button>
+                    `
+                  )}
+                </div>
+                ${currentNode.syncMode === 2 &&
+                  html`
+                    <div className="card-sub" style=${{ marginTop: "8px" }}>
+                      ⚠️ Chế độ Nghi lễ: bấm nút vật lý trên một đèn sẽ thắp/tắt đèn còn lại cùng lúc.
+                    </div>
+                  `}
               </div>
             </div>
           `

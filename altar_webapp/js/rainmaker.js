@@ -48,6 +48,8 @@ let DEMO_NODES = [
     saturation: 88,
     effect: "Candle",
     autoOffMin: 60,
+    autoOnMin: 0,
+    syncMode: 2,
     schedules: [
       {
         id: "DLYON01",
@@ -72,6 +74,8 @@ let DEMO_NODES = [
     saturation: 90,
     effect: "Halo",
     autoOffMin: 0,
+    autoOnMin: 0,
+    syncMode: 2,
     schedules: [],
   },
   {
@@ -87,6 +91,7 @@ let DEMO_NODES = [
     saturation: 65,
     effect: "Breath",
     autoOffMin: 0,
+    autoOnMin: 0,
     schedules: [],
   },
 ];
@@ -197,6 +202,8 @@ function normalizeCloudNode(detail) {
     saturation: Number(devParams.Saturation ?? 85),
     effect: String(devParams.Effect || "Static"),
     autoOffMin: Number(devParams.AutoOffMin ?? 0),
+    autoOnMin: Number(devParams.AutoOnMin ?? 0),
+    syncMode: devParams.SyncMode === "Mirror" ? 1 : devParams.SyncMode === "Ritual" ? 2 : 0,
     schedules: Array.isArray(schedList) ? schedList : [],
   };
 }
@@ -261,6 +268,8 @@ export async function updateLightParams(session, node, patch) {
         ...(patch.Saturation !== undefined ? { saturation: patch.Saturation } : {}),
         ...(patch.Effect !== undefined ? { effect: patch.Effect } : {}),
         ...(patch.AutoOffMin !== undefined ? { autoOffMin: patch.AutoOffMin } : {}),
+        ...(patch.AutoOnMin !== undefined ? { autoOnMin: patch.AutoOnMin } : {}),
+        ...(patch.SyncMode !== undefined ? { syncMode: patch.SyncMode === "Mirror" ? 1 : patch.SyncMode === "Ritual" ? 2 : 0 } : {}),
       };
     });
     return true;

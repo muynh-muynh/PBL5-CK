@@ -12,10 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/timers.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "driver/gpio.h"
 #include "iot_button.h"
@@ -155,15 +157,69 @@ static void button_handler(button_dev_t *btn)
     }
 }
 
-static void button_cb(void *args)
+static void button_start_timer_pend(void *arg1, uint32_t arg2)
 {
-    button_dev_t *target;
-    for (target = g_head_handle; target; target = target->next) {
-        button_handler(target);
+    (void)arg1;
+    (void)arg2;
+    if (g_button_timer_handle && !g_is_timer_running) {
+        if (esp_timer_start_periodic(g_button_timer_handle, TICKS_INTERVAL * 1000U) == ESP_OK) {
+            g_is_timer_running = true;
+        }
     }
 }
 
-static button_dev_t *button_create_com(uint8_t active_level, uint8_t (*hal_get_key_state)(void *usr_data), void *usr_data)
+static void IRAM_ATTR button_gpio_isr_handler(void *arg)
+{
+    button_dev_t *btn = (button_dev_t *)arg;
+    gpio_intr_disable((gpio_num_t)(intptr_t)btn->usr_data);
+    BaseType_t hp_task_woken = pdFALSE;
+    xTimerPendFunctionCallFromISR(button_start_timer_pend, NULL, 0, &hp_task_woken);
+    if (hp_task_woken == pdTRUE) {
+        portYIELD_FROM_ISR();
+    }
+}
+
+static void button_arm_gpio_interrupt(button_dev_t *btn)
+{
+    if (!btn || btn->type != BUTTON_TYPE_GPIO) return;
+    gpio_num_t pin = (gpio_num_t)(intptr_t)btn->usr_data;
+    gpio_int_type_t intr_type = btn->active_level ? GPIO_INTR_HIGH_LEVEL : GPIO_INTR_LOW_LEVEL;
+    gpio_set_intr_type(pin, intr_type);
+    gpio_wakeup_enable(pin, intr_type);
+    gpio_intr_enable(pin);
+}
+
+static void button_cb(void *args)
+{
+    (void)args;
+    bool all_gpio_idle = (g_head_handle != NULL);
+    button_dev_t *target;
+    for (target = g_head_handle; target; target = target->next) {
+        button_handler(target);
+        if (target->type != BUTTON_TYPE_GPIO ||
+            target->state != 0 ||
+            target->debounce_cnt != 0 ||
+            target->button_level == target->active_level ||
+            target->hal_button_Level(target->usr_data) == target->active_level) {
+            all_gpio_idle = false;
+        }
+    }
+
+    if (all_gpio_idle && g_is_timer_running) {
+        esp_timer_stop(g_button_timer_handle);
+        g_is_timer_running = false;
+        for (target = g_head_handle; target; target = target->next) {
+            button_arm_gpio_interrupt(target);
+            if (target->hal_button_Level(target->usr_data) == target->active_level) {
+                gpio_intr_disable((gpio_num_t)(intptr_t)target->usr_data);
+                button_start_timer_pend(NULL, 0);
+                break;
+            }
+        }
+    }
+}
+
+static button_dev_t *button_create_com(uint8_t active_level, uint8_t (*hal_get_key_state)(void *usr_data), void *usr_data, button_type_t type)
 {
     BTN_CHECK(NULL != hal_get_key_state, "Function pointer is invalid", NULL);
 
@@ -174,18 +230,32 @@ static button_dev_t *button_create_com(uint8_t active_level, uint8_t (*hal_get_k
     btn->active_level = active_level;
     btn->hal_button_Level = hal_get_key_state;
     btn->button_level = !active_level;
+    btn->type = type;
 
     /** Add handle to list */
     btn->next = g_head_handle;
     g_head_handle = btn;
 
-    if (false == g_is_timer_running) {
-        esp_timer_create_args_t button_timer;
-        button_timer.arg = NULL;
-        button_timer.callback = button_cb;
-        button_timer.dispatch_method = ESP_TIMER_TASK;
-        button_timer.name = "button_timer";
+    if (g_button_timer_handle == NULL) {
+        esp_timer_create_args_t button_timer = {
+            .callback = button_cb,
+            .arg = NULL,
+            .dispatch_method = ESP_TIMER_TASK,
+            .name = "button_timer",
+        };
         esp_timer_create(&button_timer, &g_button_timer_handle);
+    }
+
+    if (type == BUTTON_TYPE_GPIO) {
+        esp_err_t isr_err = gpio_install_isr_service(0);
+        if (isr_err == ESP_OK || isr_err == ESP_ERR_INVALID_STATE) {
+            gpio_isr_handler_add((gpio_num_t)(intptr_t)usr_data, button_gpio_isr_handler, btn);
+            button_arm_gpio_interrupt(btn);
+        } else if (!g_is_timer_running) {
+            esp_timer_start_periodic(g_button_timer_handle, TICKS_INTERVAL * 1000U);
+            g_is_timer_running = true;
+        }
+    } else if (!g_is_timer_running) {
         esp_timer_start_periodic(g_button_timer_handle, TICKS_INTERVAL * 1000U);
         g_is_timer_running = true;
     }
@@ -217,10 +287,13 @@ static esp_err_t button_delete_com(button_dev_t *btn)
     }
     ESP_LOGD(TAG, "remain btn number=%d", number);
 
-    if (0 == number && g_is_timer_running) { /**<  if all button is deleted, stop the timer */
-        esp_timer_stop(g_button_timer_handle);
+    if (0 == number && g_button_timer_handle != NULL) { /**<  if all button is deleted, stop and delete the timer */
+        if (g_is_timer_running) {
+            esp_timer_stop(g_button_timer_handle);
+            g_is_timer_running = false;
+        }
         esp_timer_delete(g_button_timer_handle);
-        g_is_timer_running = false;
+        g_button_timer_handle = NULL;
     }
     return ESP_OK;
 }
@@ -234,13 +307,13 @@ button_handle_t iot_button_create(const button_config_t *config)
         const button_gpio_config_t *cfg = &(config->gpio_button_config);
         ret = button_gpio_init(cfg);
         BTN_CHECK(ESP_OK == ret, "gpio button init failed", NULL);
-        btn = button_create_com(cfg->active_level, button_gpio_get_key_level, (void *)cfg->gpio_num);
+        btn = button_create_com(cfg->active_level, button_gpio_get_key_level, (void *)(intptr_t)cfg->gpio_num, BUTTON_TYPE_GPIO);
     } break;
     case BUTTON_TYPE_ADC: {
         const button_adc_config_t *cfg = &(config->adc_button_config);
         ret = button_adc_init(cfg);
         BTN_CHECK(ESP_OK == ret, "adc button init failed", NULL);
-        btn = button_create_com(1, button_adc_get_key_level, (void *)ADC_BUTTON_COMBINE(cfg->adc_channel, cfg->button_index));
+        btn = button_create_com(1, button_adc_get_key_level, (void *)ADC_BUTTON_COMBINE(cfg->adc_channel, cfg->button_index), BUTTON_TYPE_ADC);
     } break;
 
     default:
@@ -259,7 +332,8 @@ esp_err_t iot_button_delete(button_handle_t btn_handle)
     button_dev_t *btn = (button_dev_t *)btn_handle;
     switch (btn->type) {
     case BUTTON_TYPE_GPIO:
-        ret = button_gpio_deinit((int)(btn->usr_data));
+        gpio_isr_handler_remove((gpio_num_t)(intptr_t)btn->usr_data);
+        ret = button_gpio_deinit((int)(intptr_t)(btn->usr_data));
         break;
     case BUTTON_TYPE_ADC:
         ret = button_adc_deinit(ADC_BUTTON_SPLIT_CHANNEL(btn->usr_data), ADC_BUTTON_SPLIT_INDEX(btn->usr_data));

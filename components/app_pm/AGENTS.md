@@ -4,8 +4,8 @@
 `app_pm` tối ưu hóa mức tiêu thụ điện năng, xung nhịp CPU và trạng thái ngủ cho thiết bị cắm nguồn 24/7 như đèn bàn thờ. Module phối hợp **DFS (Dynamic Frequency Scaling 40–160 MHz)**, **FreeRTOS Tickless Idle Light-sleep**, **PM Lock**, **GPIO Wakeup**, và **Wi-Fi Max Modem Power Save**.
 
 ## 2. Thành phần tệp
-- `include/app_pm.h`: API `app_pm_init()`, `app_pm_lock_acquire()`, `app_pm_lock_release()`, `app_pm_is_locked()`.
-- `app_pm.c`: Cấu hình `esp_pm_configure()`, quản lý `s_light_pm_lock` (`ESP_PM_NO_LIGHT_SLEEP`), thiết lập GPIO đánh thức, và đăng ký handler `WIFI_EVENT_STA_START` để bật `WIFI_PS_MAX_MODEM`.
+- `include/app_pm.h`: API `app_pm_init()`, `app_pm_lock_acquire()`, `app_pm_lock_release()`, `app_pm_is_locked()`, `app_pm_print_stats()`.
+- `app_pm.c`: Cấu hình `esp_pm_configure()`, quản lý `s_light_pm_lock` (`ESP_PM_NO_LIGHT_SLEEP`), thiết lập GPIO đánh thức, đăng ký handler `WIFI_EVENT_STA_START` để bật `WIFI_PS_MAX_MODEM`, và in thống kê `esp_pm_dump_locks(stdout)` + Wi-Fi PS ra terminal.
 
 ## 3. Luồng hoạt động
 1. **Khởi tạo (`app_pm_init(wakeup_gpio)`)**:

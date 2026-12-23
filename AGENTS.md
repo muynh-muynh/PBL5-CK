@@ -22,6 +22,7 @@ Mọi lập trình viên và AI coding agent làm việc trong repository này *
 - **Giao diện Web điều khiển (React PWA + Lịch Âm)**: [`altar_webapp/AGENTS.md`](./altar_webapp/AGENTS.md)
 - **Các module nghiệp vụ (`components/`)**:
   - [`components/app_cloud/AGENTS.md`](./components/app_cloud/AGENTS.md) — RainMaker Cloud, Local Control (HTTP/HTTPS + mDNS), Schedule, SNTP & Google Home/Assistant
+  - [`components/app_sync/AGENTS.md`](./components/app_sync/AGENTS.md) — Đồng bộ 2 đèn thờ qua ESP-NOW (Mirror/Nghi lễ/Độc lập), pairing broadcast & lệnh đôi
   - [`components/app_ota/AGENTS.md`](./components/app_ota/AGENTS.md) — OTA Upgrade & 2-Phase Rollback Diagnostics
   - [`components/app_pm/AGENTS.md`](./components/app_pm/AGENTS.md) — Power Management & Optimizer (DFS 40–160 MHz, Light-sleep, PM Lock, Wi-Fi PS)
   - [`components/app_insights/AGENTS.md`](./components/app_insights/AGENTS.md) — ESP Insights Remote Diagnostics (Shared MQTT + ELF Core Dump)
@@ -36,7 +37,7 @@ Mọi lập trình viên và AI coding agent làm việc trong repository này *
 
 ## 4. Trạng thái triển khai Smart Altar Light
 - `light_driver` đã sở hữu state HSV, gamma/trần công suất, effect engine và lưu NVS debounce.
-- `app_cloud` giữ Lightbulb chuẩn và thêm Effect/Speed/AutoOffMin qua callback một chiều (đồng bộ với `altar_webapp/`).
+- `app_cloud` giữ Lightbulb chuẩn và thêm Effect/Speed/AutoOffMin/AutoOnMin qua callback một chiều (đồng bộ với `altar_webapp/`).
 - `altar_webapp/` cung cấp giao diện React 18 PWA + Lịch Âm Việt Nam (Rằm/Mùng 1) gọi ESP RainMaker REST API v1 qua reverse proxy `server.py`.
 - `main` khôi phục state thật trước khi tạo cloud, xử lý preset/nút 8 giây/auto-off/PM lock.
 - Không sửa `managed_components/`, không đổi tên shim `qrcode` hoặc `wifi_provisioning`.
